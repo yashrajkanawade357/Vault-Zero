@@ -1,0 +1,59 @@
+# Full stack on one host (e.g. an EC2 instance): docker compose up -d --build
+# Copy .env.example to .env first and set POSTGRES_PASSWORD and PUBLIC_URL.
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: vault_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ephemeral_vault
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vault_user -d ephemeral_vault"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: ./backend
+    restart: unless-stopped
+    environment: &api-env
+      NODE_ENV: production
+      PORT: "3000"
+      DATABASE_URL: postgresql://vault_user:${POSTGRES_PASSWORD}@postgres:5432/ephemeral_vault?schema=public
+      FRONTEND_ORIGIN: ${PUBLIC_URL:-http://localhost}
+      STORAGE_DIR: /data/storage
+      # One proxy hop (nginx in the web container) sits in front of the API.
+      TRUST_PROXY: "1"
+    volumes:
+      - storage:/data/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  worker:
+    build: ./backend
+    restart: unless-stopped
+    command: ["node", "dist/src/workers/cleanup.js"]
+    environment: *api-env
+    # Same volume as the API: the worker deletes the files of expired shares.
+    volumes:
+      - storage:/data/storage
+    depends_on:
+      api:
+        condition: service_healthy
+
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-80}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  storage:
