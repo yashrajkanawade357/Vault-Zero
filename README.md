@@ -19,6 +19,12 @@ npm run dev
 
 This opens at http://localhost:5173 with a built-in mock API, so the whole flow works without the backend. See [`frontend/README.md`](frontend/README.md) for routes, the mock API, and how to point it at the real backend with `npm run dev:real`.
 
+## Team workflow
+
+- Yashraj works only on `frontend`, Ayush only on `backend`.
+- Nothing is pushed straight to `main`. Open a pull request and have the other person review it first.
+- Never force-push a shared branch.
+
 ## Status
 
 - Frontend: landing page, upload flow with live progress, share link, receiver lock screen, open vault and the gone page are done on the mock API.
