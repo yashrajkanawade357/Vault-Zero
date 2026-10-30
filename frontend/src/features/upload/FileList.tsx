@@ -49,9 +49,10 @@ export function FileList({ files, onRemove, progress }: Props) {
               className="relative overflow-hidden"
             >
               {progress && (
+                // Yellow, because no file-type tile uses it, so icons stay visible on top.
                 <motion.span
                   aria-hidden
-                  className="absolute inset-y-0 left-0 bg-orange-200"
+                  className={`absolute inset-y-0 left-0 bg-yellow-300 ${pct > 0 && pct < 100 ? "border-r-2 border-black" : ""}`}
                   initial={false}
                   animate={{ width: `${pct}%` }}
                   transition={{ type: "spring", stiffness: 120, damping: 24 }}
