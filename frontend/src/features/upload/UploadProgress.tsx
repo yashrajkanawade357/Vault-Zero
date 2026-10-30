@@ -1,5 +1,5 @@
-import { motion } from "motion/react";
 import { Button } from "../../components/Button";
+import { ProgressBar } from "../../components/ProgressBar";
 import { formatBytes, formatDuration } from "../../lib/format";
 import { FileList } from "./FileList";
 
@@ -29,21 +29,14 @@ export function UploadProgress({ files, loaded, stage, startedAt, now, onCancel 
   const eta = speed > 0 ? ((total - sent) / speed) * 1000 : 0;
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3" aria-live="polite">
-        <div className="flex items-baseline justify-between gap-4">
-          <p className="eyebrow text-accent">{stageLabel[stage]}</p>
-          <p className="font-display text-4xl font-bold tabular-nums">{Math.floor(pct)}%</p>
+        <div className="flex items-end justify-between gap-4">
+          <span className="eyebrow rounded-md border-2 border-black bg-white px-2 py-1 font-bold">{stageLabel[stage]}</span>
+          <span className="font-display text-6xl font-black leading-none tabular-nums">{Math.floor(pct)}%</span>
         </div>
-        <div className="h-2.5 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(pct)}>
-          <motion.div
-            className="h-full rounded-full bg-accent"
-            initial={false}
-            animate={{ width: `${pct}%` }}
-            transition={{ type: "spring", stiffness: 90, damping: 22 }}
-          />
-        </div>
-        <div className="flex flex-wrap justify-between gap-x-6 gap-y-1 font-mono text-xs text-muted tabular-nums">
+        <ProgressBar value={pct} label="Upload progress" />
+        <div className="flex flex-wrap justify-between gap-x-6 gap-y-1 font-mono text-sm font-medium tabular-nums">
           <span>{formatBytes(sent)} of {formatBytes(total)}</span>
           <span>
             {stage === "uploading" && speed > 0 ? `${formatBytes(speed)}/s · ${formatDuration(eta)} left` : stage === "finalizing" ? "Checking every file" : "Waiting for the server"}
@@ -52,7 +45,7 @@ export function UploadProgress({ files, loaded, stage, startedAt, now, onCancel 
       </div>
       <FileList files={files} progress={loaded} />
       <div>
-        <Button variant="secondary" onClick={onCancel} disabled={stage === "finalizing"}>
+        <Button color="white" onClick={onCancel} disabled={stage === "finalizing"}>
           Cancel upload
         </Button>
       </div>

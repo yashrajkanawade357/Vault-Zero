@@ -5,6 +5,7 @@ import { Alert } from "../../components/Alert";
 import { Button } from "../../components/Button";
 import { PasswordInput } from "../../components/PasswordInput";
 import { Segmented } from "../../components/Segmented";
+import { ToggleSwitch } from "../../components/ToggleSwitch";
 import { api } from "../../lib/api";
 import { ApiError, messageFor } from "../../lib/errors";
 import { formatBytes, plural } from "../../lib/format";
@@ -98,7 +99,7 @@ export function UploadPage() {
   return (
     <AnimatePresence mode="wait">
       {phase.kind === "done" ? (
-        <motion.section key="done" {...fade}>
+        <motion.section key="done" {...enter}>
           <ShareLink
             shareToken={phase.shareToken}
             expiresAt={phase.expiresAt}
@@ -110,58 +111,52 @@ export function UploadPage() {
           />
         </motion.section>
       ) : phase.kind === "uploading" ? (
-        <motion.section key="uploading" {...fade} className="flex flex-col gap-6">
-          <h1 className="text-3xl font-bold">Sealing your vault</h1>
+        <motion.section key="uploading" {...enter} className="flex flex-col gap-6">
+          <h1 className="font-display text-5xl font-black uppercase leading-none">Sealing your vault</h1>
           <UploadProgress files={files} loaded={phase.loaded} stage={phase.stage} startedAt={phase.startedAt} now={now} onCancel={() => abort.current?.abort()} />
         </motion.section>
       ) : (
-        <motion.section key="edit" {...fade} className="flex flex-col gap-8">
-          <div className="flex flex-col gap-3">
-            <p className="eyebrow text-accent">Zero-trust file drop</p>
-            <h1 className="text-4xl sm:text-5xl font-bold leading-[1.05]">Send files that burn after reading.</h1>
-            <p className="max-w-[56ch] text-muted">
+        <motion.section key="edit" {...enter} className="flex flex-col gap-9">
+          <div className="flex flex-col items-start gap-4">
+            <span className="eyebrow -rotate-2 rounded-md border-2 border-black bg-orange-300 px-2.5 py-1 font-bold shadow-[2px_2px_0px_#000]">
+              Zero-trust file drop
+            </span>
+            <h1 className="font-display text-6xl font-black uppercase leading-[0.9] tracking-tight sm:text-7xl">
+              Send files that <span className="bg-white px-2 [box-decoration-break:clone]">burn after reading.</span>
+            </h1>
+            <p className="max-w-[56ch] text-base font-medium">
               Pick how long the link lives and how many times it opens. When either runs out, the files are deleted and the link stops working.
             </p>
           </div>
 
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-4">
             <Dropzone onFiles={addFiles} compact={files.length > 0} />
             {files.length > 0 && (
               <>
                 <FileList files={files} onRemove={(f) => setFiles((fs) => fs.filter((x) => x !== f))} />
-                <p className={`font-mono text-xs tabular-nums ${overSize ? "text-danger" : "text-muted"}`}>
+                <p className={`w-fit rounded-md font-mono text-sm font-medium tabular-nums ${overSize ? "border-2 border-black bg-red-200 px-2 py-1" : ""}`}>
                   {plural(files.length, "file")} · {formatBytes(totalBytes)} of {formatBytes(MAX_TOTAL_BYTES)}
                   {overSize && " · remove some files to get under the limit"}
                 </p>
               </>
             )}
-            {notice && <p className="text-xs text-muted">{notice}</p>}
+            {notice && <p className="text-sm font-medium">{notice}</p>}
           </div>
 
           <div className="grid gap-6 sm:grid-cols-2">
-            <Segmented label="Link burns after" value={expiry} options={EXPIRY_OPTIONS} onChange={setExpiry} />
-            <Segmented label="Download limit" value={downloads} options={DOWNLOAD_OPTIONS} onChange={setDownloads} />
+            <Segmented label="Link burns after" value={expiry} options={EXPIRY_OPTIONS} onChange={setExpiry} color="violet" />
+            <Segmented label="Download limit" value={downloads} options={DOWNLOAD_OPTIONS} onChange={setDownloads} color="cyan" />
           </div>
 
           <div className="flex flex-col gap-3">
-            <label className="flex w-fit cursor-pointer items-center gap-3">
-              <input type="checkbox" className="peer sr-only" checked={usePassword} onChange={(e) => setUsePassword(e.target.checked)} />
-              <span className="relative h-6 w-10 rounded-full bg-surface-2 border border-line transition-colors peer-checked:bg-accent peer-checked:border-accent peer-focus-visible:outline-2 peer-focus-visible:outline-accent">
-                <motion.span
-                  className="absolute top-0.5 left-0.5 size-4.5 rounded-full bg-surface shadow"
-                  animate={{ x: usePassword ? 16 : 0 }}
-                  transition={{ type: "spring", stiffness: 600, damping: 35 }}
-                />
-              </span>
-              <span className="flex items-center gap-1.5 text-sm font-medium">
-                {usePassword ? <Lock size={15} className="text-accent" /> : <LockOpen size={15} className="text-muted" />}
-                Require a password
-              </span>
-            </label>
+            <ToggleSwitch checked={usePassword} onChange={setUsePassword}>
+              {usePassword ? <Lock size={16} strokeWidth={2.5} /> : <LockOpen size={16} strokeWidth={2.5} />}
+              Require a password
+            </ToggleSwitch>
             <AnimatePresence initial={false}>
               {usePassword && (
                 <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                  <div className="flex flex-col gap-1.5 pt-1 sm:max-w-sm">
+                  <div className="flex flex-col gap-2 pb-1 pr-1 pt-1 sm:max-w-sm">
                     <PasswordInput
                       aria-label="Password"
                       placeholder="Choose a password"
@@ -180,10 +175,10 @@ export function UploadPage() {
           <Alert message={error} />
 
           <div className="flex flex-wrap items-center gap-4">
-            <Button onClick={start} disabled={!canStart} className="px-6 py-3 text-base">
-              <Lock size={17} /> Seal and get link
+            <Button color="orange" size="lg" onClick={start} disabled={!canStart}>
+              <Lock size={18} strokeWidth={2.5} /> Seal and get link
             </Button>
-            {!files.length && <span className="text-sm text-muted">Add at least one file to continue.</span>}
+            {!files.length && <span className="text-sm font-medium">Add at least one file to continue.</span>}
           </div>
         </motion.section>
       )}
@@ -191,25 +186,26 @@ export function UploadPage() {
   );
 }
 
-const fade = {
-  initial: { opacity: 0, y: 8 },
+const enter = {
+  initial: { opacity: 0, y: 12 },
   animate: { opacity: 1, y: 0 },
-  exit: { opacity: 0, y: -8 },
-  transition: { duration: 0.25, ease: [0.22, 1, 0.36, 1] as const },
+  exit: { opacity: 0, y: -12 },
+  transition: { type: "spring", stiffness: 380, damping: 30 } as const,
 };
 
 function Strength({ password }: { password: string }) {
-  if (!password) return <p className="text-xs text-muted">The receiver types this before seeing anything about the files.</p>;
+  if (!password) return <p className="text-sm font-medium">The receiver types this before seeing anything about the files.</p>;
   const score = [password.length >= 10, /[A-Z]/.test(password) && /[a-z]/.test(password), /\d/.test(password), /[^A-Za-z0-9]/.test(password)].filter(Boolean).length;
   const label = ["Weak", "Weak", "Fair", "Good", "Strong"][score];
+  const fillColor = score >= 3 ? "bg-lime-300" : score === 2 ? "bg-yellow-300" : "bg-red-300";
   return (
     <div className="flex items-center gap-2" aria-live="polite">
       <div className="flex gap-1">
         {[0, 1, 2, 3].map((i) => (
-          <span key={i} className={`h-1 w-6 rounded-full transition-colors ${i < score ? (score >= 3 ? "bg-ok" : "bg-accent") : "bg-surface-2"}`} />
+          <span key={i} className={`h-3 w-7 rounded-sm border-2 border-black transition-colors ${i < score ? fillColor : "bg-white"}`} />
         ))}
       </div>
-      <span className="text-xs text-muted">{label}</span>
+      <span className="text-sm font-bold">{label}</span>
     </div>
   );
 }

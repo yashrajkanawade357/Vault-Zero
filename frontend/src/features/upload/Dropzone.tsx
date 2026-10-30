@@ -41,34 +41,24 @@ export function Dropzone({ onFiles, compact }: { onFiles: (files: File[]) => voi
         if (depth.current === 0) setOver(false);
       }}
       onDrop={onDrop}
-      animate={{ scale: over ? 1.015 : 1 }}
-      transition={{ type: "spring", stiffness: 400, damping: 30 }}
-      className={`group relative cursor-pointer overflow-hidden rounded-2xl border-2 border-dashed transition-colors ${
-        over ? "border-accent bg-accent-soft" : "border-line bg-surface hover:border-muted"
-      } ${compact ? "px-5 py-5" : "px-6 py-12 sm:py-16"}`}
+      animate={over ? { x: -4, y: -4, boxShadow: "8px 8px 0px #000" } : { x: 0, y: 0, boxShadow: "0px 0px 0px #000" }}
+      whileHover={over ? undefined : { boxShadow: "4px 4px 0px #000" }}
+      transition={{ type: "spring", stiffness: 500, damping: 32 }}
+      className={`group cursor-pointer rounded-md border-2 border-black ${over ? "border-solid bg-pink-200" : "border-dashed bg-white"} ${compact ? "px-5 py-4" : "px-6 py-12 sm:py-16"}`}
     >
-      {over && (
-        <motion.span
-          aria-hidden
-          className="pointer-events-none absolute inset-0 rounded-2xl border-2 border-accent"
-          initial={{ opacity: 0.6, scale: 1 }}
-          animate={{ opacity: 0, scale: 1.04 }}
-          transition={{ duration: 1.1, repeat: Infinity, ease: "easeOut" }}
-        />
-      )}
       <div className={`flex items-center gap-4 ${compact ? "" : "flex-col text-center"}`}>
         <motion.span
-          animate={{ y: over ? -4 : 0 }}
-          className={`grid place-items-center rounded-full ${over ? "bg-accent text-accent-fg" : "bg-surface-2 text-muted group-hover:text-fg"} ${compact ? "size-10" : "size-14"}`}
+          animate={over ? { rotate: -8, y: -4 } : { rotate: 0, y: 0 }}
+          className={`grid place-items-center rounded-md border-2 border-black ${over ? "bg-orange-300" : "bg-yellow-300"} ${compact ? "size-11" : "size-16 shadow-[3px_3px_0px_#000]"}`}
         >
-          <UploadCloud size={compact ? 18 : 24} />
+          <UploadCloud size={compact ? 20 : 28} strokeWidth={2.25} />
         </motion.span>
         <div className="flex flex-col gap-1">
-          <span className={`font-semibold ${compact ? "text-sm" : "text-base"}`}>
-            {over ? "Drop to add" : compact ? "Add more files" : "Drop files here, or click to browse"}
+          <span className={`font-display font-black uppercase ${compact ? "text-xl" : "text-3xl"}`}>
+            {over ? "Drop it!" : compact ? "Add more files" : "Drop files here"}
           </span>
-          <span className="text-xs text-muted">
-            Up to {MAX_FILES} files, {formatBytes(MAX_TOTAL_BYTES)} in total
+          <span className="text-sm font-medium">
+            {compact ? `Up to ${MAX_FILES} files, ${formatBytes(MAX_TOTAL_BYTES)} total` : `or click to browse · up to ${MAX_FILES} files, ${formatBytes(MAX_TOTAL_BYTES)} total`}
           </span>
         </div>
       </div>

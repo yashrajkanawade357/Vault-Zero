@@ -1,7 +1,7 @@
 import { motion } from "motion/react";
 import { formatClock } from "../../lib/format";
 
-const R = 52;
+const R = 50;
 const C = 2 * Math.PI * R;
 
 /** The sender picks 10 min, 1 h or 24 h; the receiver only knows expiresAt, so size the ring to the matching bucket. */
@@ -15,31 +15,33 @@ export function CountdownRing({ remainingMs }: { remainingMs: number }) {
   const fraction = Math.max(0, Math.min(1, remainingMs / bucketFor(remainingMs)));
   const urgent = remainingMs <= 60_000;
   return (
-    <div className="relative grid size-32 shrink-0 place-items-center" role="timer" aria-label={`Burns in ${formatClock(remainingMs)}`}>
-      <svg viewBox="0 0 120 120" className="absolute inset-0 -rotate-90">
-        <circle cx="60" cy="60" r={R} fill="none" className="stroke-surface-2" strokeWidth="8" />
+    <motion.div
+      className={`relative grid size-36 shrink-0 place-items-center rounded-full border-2 border-black shadow-[4px_4px_0px_#000] ${urgent ? "bg-red-200" : "bg-white"}`}
+      role="timer"
+      aria-label={`Burns in ${formatClock(remainingMs)}`}
+      animate={urgent ? { rotate: [0, -3, 3, 0] } : { rotate: 0 }}
+      transition={urgent ? { duration: 0.5, repeat: Infinity, repeatDelay: 0.5 } : undefined}
+    >
+      <svg viewBox="0 0 120 120" className="absolute inset-1.5 -rotate-90">
+        <circle cx="60" cy="60" r={R} fill="none" stroke="#000" strokeWidth="14" />
+        <circle cx="60" cy="60" r={R} fill="none" className={urgent ? "stroke-red-200" : "stroke-white"} strokeWidth="10" />
         <motion.circle
           cx="60"
           cy="60"
           r={R}
           fill="none"
-          strokeWidth="8"
-          strokeLinecap="round"
+          strokeWidth="10"
           strokeDasharray={C}
-          className={urgent ? "stroke-accent" : "stroke-fg"}
+          className={urgent ? "stroke-red-400" : "stroke-orange-300"}
           initial={false}
           animate={{ strokeDashoffset: C * (1 - fraction) }}
           transition={{ duration: 0.9, ease: "linear" }}
         />
       </svg>
-      <motion.div
-        className="flex flex-col items-center"
-        animate={urgent ? { scale: [1, 1.05, 1] } : { scale: 1 }}
-        transition={urgent ? { duration: 1, repeat: Infinity } : undefined}
-      >
-        <span className={`font-mono text-xl font-medium tabular-nums ${urgent ? "text-accent" : ""}`}>{formatClock(remainingMs)}</span>
-        <span className="eyebrow text-muted">until burn</span>
-      </motion.div>
-    </div>
+      <div className="relative flex flex-col items-center">
+        <span className="font-display text-3xl font-black leading-none tabular-nums">{formatClock(remainingMs)}</span>
+        <span className="eyebrow mt-1 text-[10px] font-bold">until burn</span>
+      </div>
+    </motion.div>
   );
 }

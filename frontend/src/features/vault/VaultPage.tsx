@@ -52,7 +52,7 @@ function Vault({ token }: { token: string }) {
     view = (
       <div className="flex flex-col gap-4">
         <Alert message={messageFor(status.error ?? autoError)} />
-        <div><Button variant="secondary" onClick={() => window.location.reload()}>Try again</Button></div>
+        <div><Button color="white" onClick={() => window.location.reload()}>Try again</Button></div>
       </div>
     );
   } else if (session) {
@@ -91,11 +91,11 @@ function Vault({ token }: { token: string }) {
 
 function Opening() {
   return (
-    <div className="flex items-center gap-3 py-10 text-muted" aria-live="polite">
+    <div className="flex items-center gap-3 py-10 font-display text-2xl font-black uppercase" aria-live="polite">
       <motion.span
-        className="size-3 rounded-full bg-accent"
-        animate={{ scale: [1, 1.6, 1], opacity: [1, 0.4, 1] }}
-        transition={{ duration: 1.1, repeat: Infinity }}
+        className="size-5 rounded-sm border-2 border-black bg-orange-300"
+        animate={{ rotate: [0, 90, 180, 270, 360] }}
+        transition={{ duration: 1.2, repeat: Infinity, ease: "linear" }}
       />
       Opening the vault…
     </div>

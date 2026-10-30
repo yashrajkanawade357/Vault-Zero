@@ -1,66 +1,50 @@
 @import "tailwindcss";
 
-/* Design tokens. The fuse orange is the self-destruct timer; everything else stays quiet around it. */
-:root {
-  --bg: #f3f4f6;
-  --surface: #ffffff;
-  --surface-2: #eef0f3;
-  --fg: #121a22;
-  --muted: #5d6a75;
-  --line: #d9dee3;
-  --accent: #c2410c;
-  --accent-fg: #ffffff;
-  --accent-soft: #fdebdf;
-  --ok: #15803d;
-  --ok-soft: #dcf3e3;
-  --danger: #b91c1c;
-  --danger-soft: #fde4e4;
-  color-scheme: light;
-}
+/*
+ * Neo-brutalism look: black 2px borders, hard offset shadows, flat pastel fills.
+ * Palette and component recipes come from Neo-Brutalism UI Library by marieooq (MIT):
+ * https://github.com/marieooq/neo-brutalism-ui-library
+ * It is a deliberate single light look, so there is no dark theme.
+ */
+@theme {
+  --color-violet-100: #a5b4fb;
+  --color-violet-200: #a8a6ff;
+  --color-violet-300: #918efa;
+  --color-violet-400: #807dfa;
+  --color-pink-200: #ffa6f6;
+  --color-pink-300: #fa8cef;
+  --color-pink-400: #fa7fee;
+  --color-red-200: #ff9f9f;
+  --color-red-300: #fa7a7a;
+  --color-red-400: #f76363;
+  --color-orange-200: #ffc29f;
+  --color-orange-300: #ff965b;
+  --color-orange-400: #fa8543;
+  --color-yellow-200: #fff59f;
+  --color-yellow-300: #fff066;
+  --color-yellow-400: #ffe500;
+  --color-lime-100: #c6fab4;
+  --color-lime-200: #b8ff9f;
+  --color-lime-300: #9dfc7c;
+  --color-lime-400: #7df752;
+  --color-cyan-200: #a6faff;
+  --color-cyan-300: #79f7ff;
+  --color-cyan-400: #53f2fc;
+  --color-muted: #3b3b3b;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0c1116;
-    --surface: #141b22;
-    --surface-2: #1a232c;
-    --fg: #e7edf2;
-    --muted: #8e9ba7;
-    --line: #26313b;
-    --accent: #fb8a4f;
-    --accent-fg: #1a0c04;
-    --accent-soft: #33200f;
-    --ok: #4ade80;
-    --ok-soft: #12301f;
-    --danger: #f87171;
-    --danger-soft: #3a1515;
-    color-scheme: dark;
-  }
-}
-
-@theme inline {
-  --color-bg: var(--bg);
-  --color-surface: var(--surface);
-  --color-surface-2: var(--surface-2);
-  --color-fg: var(--fg);
-  --color-muted: var(--muted);
-  --color-line: var(--line);
-  --color-accent: var(--accent);
-  --color-accent-fg: var(--accent-fg);
-  --color-accent-soft: var(--accent-soft);
-  --color-ok: var(--ok);
-  --color-ok-soft: var(--ok-soft);
-  --color-danger: var(--danger);
-  --color-danger-soft: var(--danger-soft);
-  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Big Shoulders Display", Impact, "Arial Narrow", sans-serif;
   --font-sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
-  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root {
+  color-scheme: light;
 }
 
 @layer base {
   body {
-    background: var(--bg);
-    color: var(--fg);
+    background: var(--color-yellow-200);
+    color: #000;
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
@@ -69,17 +53,17 @@
   h3 {
     font-family: var(--font-display);
     text-wrap: balance;
-    letter-spacing: -0.015em;
   }
   :focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 3px solid #000;
     outline-offset: 2px;
   }
 }
 
 @utility eyebrow {
   font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.1em;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }

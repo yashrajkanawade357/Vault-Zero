@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Alert } from "../../components/Alert";
 import { Button } from "../../components/Button";
 import { PasswordInput } from "../../components/PasswordInput";
+import { dialog } from "../../components/nb";
 import { api } from "../../lib/api";
 import { isApiError, messageFor } from "../../lib/errors";
 import type { UnlockResponse } from "../../lib/types";
@@ -33,7 +34,7 @@ export function LockScreen({ token, note, onUnlocked, onGone }: Props) {
       if (error.status === 429) setLockedUntil(Date.now() + (error.retryAfter ?? 60) * 1000);
       if (error.status === 401) {
         setPassword("");
-        shake.start({ x: [0, -10, 10, -7, 7, -3, 0], transition: { duration: 0.42 } });
+        shake.start({ x: [0, -12, 12, -8, 8, -3, 0], transition: { duration: 0.42 } });
       }
     },
   });
@@ -54,34 +55,44 @@ export function LockScreen({ token, note, onUnlocked, onGone }: Props) {
       : null;
 
   return (
-    <motion.section initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.98 }} className="mx-auto flex max-w-md flex-col gap-6 py-4">
-      <motion.span
-        className="grid size-16 place-items-center rounded-2xl bg-fg text-bg"
-        animate={unlock.isPending ? { rotate: [0, -6, 6, 0] } : { rotate: 0 }}
-        transition={unlock.isPending ? { duration: 0.6, repeat: Infinity } : undefined}
-      >
-        <Lock size={26} />
-      </motion.span>
-      <div className="flex flex-col gap-2">
-        <p className="eyebrow text-accent">Locked vault</p>
-        <h1 className="text-3xl font-bold">Enter the password</h1>
-        <p className="text-muted">{note ?? "The sender locked this vault. File names and sizes stay hidden until the password is right."}</p>
-      </div>
-      <motion.form animate={shake} onSubmit={submit} className="flex flex-col gap-3">
-        <PasswordInput
-          aria-label="Password"
-          placeholder="Password"
-          autoComplete="off"
-          autoFocus
-          value={password}
-          disabled={locked}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-        <Alert message={error} />
-        <Button type="submit" disabled={!password || locked || unlock.isPending} className="py-3">
-          {unlock.isPending ? "Checking…" : "Unlock"}
-        </Button>
-      </motion.form>
+    <motion.section
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.96 }}
+      transition={{ type: "spring", stiffness: 320, damping: 26 }}
+      className="mx-auto max-w-md"
+    >
+      <motion.div animate={shake} className={`${dialog} flex flex-col gap-6 p-6 sm:p-8`}>
+        <div className="flex items-center gap-4">
+          <motion.span
+            className="grid size-14 shrink-0 place-items-center rounded-md border-2 border-black bg-yellow-300 shadow-[3px_3px_0px_#000]"
+            animate={unlock.isPending ? { rotate: [0, -8, 8, 0] } : { rotate: 0 }}
+            transition={unlock.isPending ? { duration: 0.5, repeat: Infinity } : undefined}
+          >
+            <Lock size={26} strokeWidth={2.5} />
+          </motion.span>
+          <div>
+            <p className="eyebrow font-bold">Locked vault</p>
+            <h1 className="font-display text-4xl font-black uppercase leading-none">Enter the password</h1>
+          </div>
+        </div>
+        <p className="font-medium">{note ?? "The sender locked this vault. File names and sizes stay hidden until the password is right."}</p>
+        <form onSubmit={submit} className="flex flex-col gap-4">
+          <PasswordInput
+            aria-label="Password"
+            placeholder="Password"
+            autoComplete="off"
+            autoFocus
+            value={password}
+            disabled={locked}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+          <Alert message={error} />
+          <Button type="submit" color="pink" size="lg" disabled={!password || locked || unlock.isPending} className="w-full">
+            {unlock.isPending ? "Checking…" : "Unlock"}
+          </Button>
+        </form>
+      </motion.div>
     </motion.section>
   );
 }

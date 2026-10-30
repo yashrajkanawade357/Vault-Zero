@@ -4,6 +4,8 @@ React 19 + Vite + TypeScript frontend for Vault-Zero: the sender upload portal (
 
 Tailwind CSS v4, TanStack Query, React Router 7, Motion and Lucide icons.
 
+The neo-brutalism look (black borders, hard shadows, pastel palette) and the Button, Input, ToggleSwitch, ProgressBar, Card, Dialog and Snackbar recipes are adapted from [Neo-Brutalism UI Library](https://github.com/marieooq/neo-brutalism-ui-library) by marieooq (MIT). The shared recipes live in `src/components/nb.ts` and the palette in `src/index.css`.
+
 ## Run it
 
 ```sh
@@ -32,7 +34,7 @@ Errors are read from `{ error: { status, code?, message } }`. `src/lib/errors.ts
 ```
 src/
   lib/            api client, mock API, types, limits, formatting, error messages
-  components/     Button, Segmented, PasswordInput, Alert
+  components/     nb recipes, Button, Segmented, PasswordInput, ToggleSwitch, ProgressBar, Alert
   features/upload Dropzone, FileList, UploadProgress, ShareLink, UploadPage
   features/vault  LockScreen, UnlockedView, CountdownRing, Gone, VaultPage
 ```

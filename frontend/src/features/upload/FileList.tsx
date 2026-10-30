@@ -1,22 +1,27 @@
 import { FileArchive, FileAudio, FileImage, FileText, FileVideo, File as FileIcon, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
+import { card } from "../../components/nb";
 import { formatBytes } from "../../lib/format";
 
 export const fileKey = (f: File) => `${f.name}:${f.size}:${f.lastModified}`;
 
-function iconFor(file: { name: string; type?: string | null }) {
+function kindOf(file: { name: string; type?: string | null }) {
   const type = file.type ?? "";
-  if (type.startsWith("image/")) return FileImage;
-  if (type.startsWith("video/")) return FileVideo;
-  if (type.startsWith("audio/")) return FileAudio;
-  if (/zip|rar|7z|tar|gzip/.test(type) || /\.(zip|rar|7z|tar|gz)$/i.test(file.name)) return FileArchive;
-  if (type.startsWith("text/") || /pdf|document|sheet/.test(type)) return FileText;
-  return FileIcon;
+  if (type.startsWith("image/")) return { Icon: FileImage, tile: "bg-pink-200" };
+  if (type.startsWith("video/")) return { Icon: FileVideo, tile: "bg-violet-200" };
+  if (type.startsWith("audio/")) return { Icon: FileAudio, tile: "bg-violet-200" };
+  if (/zip|rar|7z|tar|gzip/.test(type) || /\.(zip|rar|7z|tar|gz)$/i.test(file.name)) return { Icon: FileArchive, tile: "bg-orange-200" };
+  if (type.startsWith("text/") || /pdf|document|sheet/.test(type)) return { Icon: FileText, tile: "bg-cyan-200" };
+  return { Icon: FileIcon, tile: "bg-lime-200" };
 }
 
-export function FileTypeIcon({ name, type, size = 18 }: { name: string; type?: string | null; size?: number }) {
-  const Icon = iconFor({ name, type });
-  return <Icon size={size} />;
+export function FileTile({ name, type }: { name: string; type?: string | null }) {
+  const { Icon, tile } = kindOf({ name, type });
+  return (
+    <span className={`grid size-10 shrink-0 place-items-center rounded-md border-2 border-black ${tile}`}>
+      <Icon size={18} strokeWidth={2.25} />
+    </span>
+  );
 }
 
 interface Props {
@@ -28,7 +33,7 @@ interface Props {
 
 export function FileList({ files, onRemove, progress }: Props) {
   return (
-    <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
+    <ul className={`${card} flex flex-col divide-y-2 divide-black overflow-hidden`}>
       <AnimatePresence initial={false}>
         {files.map((file, i) => {
           const sent = progress?.[i] ?? 0;
@@ -39,44 +44,42 @@ export function FileList({ files, onRemove, progress }: Props) {
               layout
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
+              exit={{ opacity: 0, height: 0, transition: { duration: 0.18 } }}
               transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-              className="relative"
+              className="relative overflow-hidden"
             >
-              <div className="flex items-center gap-3 px-4 py-3">
-                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface-2 text-muted">
-                  <FileTypeIcon name={file.name} type={file.type} />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium" title={file.name}>{file.name}</p>
-                  <p className="font-mono text-xs text-muted tabular-nums">
-                    {progress ? `${formatBytes(sent)} of ${formatBytes(file.size)}` : formatBytes(file.size)}
-                  </p>
-                </div>
-                {progress ? (
-                  <span className="font-mono text-xs tabular-nums text-muted w-10 text-right">{Math.floor(pct)}%</span>
-                ) : (
-                  onRemove && (
-                    <button
-                      type="button"
-                      onClick={() => onRemove(file)}
-                      className="rounded-lg p-2 text-muted hover:bg-surface-2 hover:text-fg"
-                      aria-label={`Remove ${file.name}`}
-                    >
-                      <X size={16} />
-                    </button>
-                  )
-                )}
-              </div>
               {progress && (
                 <motion.span
                   aria-hidden
-                  className="absolute bottom-0 left-0 h-0.5 bg-accent"
+                  className="absolute inset-y-0 left-0 bg-orange-200"
                   initial={false}
                   animate={{ width: `${pct}%` }}
                   transition={{ type: "spring", stiffness: 120, damping: 24 }}
                 />
               )}
+              <div className="relative flex items-center gap-3 px-4 py-3">
+                <FileTile name={file.name} type={file.type} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-bold" title={file.name}>{file.name}</p>
+                  <p className="font-mono text-xs tabular-nums">
+                    {progress ? `${formatBytes(sent)} of ${formatBytes(file.size)}` : formatBytes(file.size)}
+                  </p>
+                </div>
+                {progress ? (
+                  <span className="w-12 text-right font-mono text-sm font-bold tabular-nums">{Math.floor(pct)}%</span>
+                ) : (
+                  onRemove && (
+                    <button
+                      type="button"
+                      onClick={() => onRemove(file)}
+                      className="grid size-9 place-items-center rounded-md border-2 border-black bg-red-200 transition-shadow hover:bg-red-300 hover:shadow-[2px_2px_0px_#000] active:bg-red-400"
+                      aria-label={`Remove ${file.name}`}
+                    >
+                      <X size={16} strokeWidth={2.5} />
+                    </button>
+                  )
+                )}
+              </div>
             </motion.li>
           );
         })}

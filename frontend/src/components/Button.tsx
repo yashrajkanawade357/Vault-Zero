@@ -1,18 +1,31 @@
 import type { ButtonHTMLAttributes } from "react";
+import { disabled, fill, type NbColor } from "./nb";
 
-type Variant = "primary" | "secondary" | "ghost";
+type Size = "sm" | "md" | "lg";
 
-const styles: Record<Variant, string> = {
-  primary: "bg-accent text-accent-fg hover:brightness-110 disabled:opacity-40",
-  secondary: "bg-surface border border-line text-fg hover:bg-surface-2 disabled:opacity-50",
-  ghost: "text-muted hover:text-fg hover:bg-surface-2 disabled:opacity-50",
+const sizes: Record<Size, string> = {
+  sm: "h-10 px-4 text-sm hover:shadow-[2px_2px_0px_#000]",
+  md: "h-12 px-5 text-sm hover:shadow-[2px_2px_0px_#000]",
+  lg: "h-14 px-6 text-base hover:shadow-[4px_4px_0px_#000]",
 };
 
-export function Button({ variant = "primary", className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
+type Props = ButtonHTMLAttributes<HTMLButtonElement> & { color?: NbColor; size?: Size };
+
+export function Button({ color = "cyan", size = "md", className = "", ...props }: Props) {
   return (
     <button
       type="button"
-      className={`inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed active:scale-[0.98] ${styles[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 border-2 border-black rounded-md font-bold text-black transition-[box-shadow,background-color] ${sizes[size]} ${fill[color]} ${disabled} ${className}`}
+      {...props}
+    />
+  );
+}
+
+export function TextButton({ className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      type="button"
+      className={`rounded-md px-2 py-1 text-sm font-bold underline decoration-2 underline-offset-4 hover:bg-white ${className}`}
       {...props}
     />
   );

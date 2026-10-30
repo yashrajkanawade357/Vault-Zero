@@ -2,6 +2,7 @@ import { Check, Copy, Download, KeyRound, Timer } from "lucide-react";
 import { motion } from "motion/react";
 import { useRef, useState, type ReactNode } from "react";
 import { Button } from "../../components/Button";
+import { input } from "../../components/nb";
 import { plural } from "../../lib/format";
 import { EXPIRY_OPTIONS } from "../../lib/limits";
 
@@ -34,53 +35,46 @@ export function ShareLink({ shareToken, expiresAt, expiryMinutes, maxDownloads, 
 
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-5">
         <SuccessMark />
         <div>
-          <h1 className="text-3xl font-bold">Vault sealed</h1>
-          <p className="text-muted">{plural(fileCount, "file")} ready. Send this link to the person who needs it.</p>
+          <h1 className="font-display text-5xl font-black uppercase leading-none">Vault sealed</h1>
+          <p className="mt-1 font-medium">{plural(fileCount, "file")} ready. Send this link to the person who needs it.</p>
         </div>
       </div>
 
       <div className="flex flex-col gap-2">
-        <label htmlFor="share-url" className="eyebrow text-muted">Share link</label>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <input
-            id="share-url"
-            ref={field}
-            readOnly
-            value={url}
-            onFocus={(e) => e.target.select()}
-            className="min-w-0 flex-1 rounded-xl border border-line bg-surface px-3.5 py-2.5 font-mono text-sm outline-none focus:border-accent"
-          />
-          <Button onClick={copy} className="sm:w-32">
-            {copied ? <Check size={16} /> : <Copy size={16} />}
-            {copied ? "Copied" : "Copy link"}
+        <label htmlFor="share-url" className="eyebrow">Share link</label>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <input id="share-url" ref={field} readOnly value={url} onFocus={(e) => e.target.select()} className={`${input} min-w-0 flex-1 font-mono`} />
+          <Button color={copied ? "lime" : "yellow"} onClick={copy} className="sm:w-36">
+            {copied ? <Check size={18} strokeWidth={3} /> : <Copy size={16} strokeWidth={2.5} />}
+            {copied ? "Copied!" : "Copy link"}
           </Button>
         </div>
-        {hasPassword && <p className="text-xs text-muted">Share the password separately, for example by phone or a different app.</p>}
+        {hasPassword && <p className="text-sm font-medium">Share the password separately, for example by phone or a different app.</p>}
       </div>
 
-      <ul className="grid gap-3 sm:grid-cols-3">
-        <Rule icon={<Timer size={16} />} title={`Burns in ${expiryLabel}`} detail={`At ${at} today`} />
-        <Rule icon={<Download size={16} />} title={plural(maxDownloads, "download")} detail={maxDownloads === 1 ? "One-time view" : "Then it's gone"} />
-        <Rule icon={<KeyRound size={16} />} title={hasPassword ? "Password locked" : "No password"} detail={hasPassword ? "Asked before anything shows" : "Anyone with the link"} />
+      <ul className="grid gap-4 sm:grid-cols-3">
+        <Rule tone="bg-violet-200" icon={<Timer size={18} strokeWidth={2.5} />} title={`Burns in ${expiryLabel}`} detail={`At ${at} today`} />
+        <Rule tone="bg-cyan-200" icon={<Download size={18} strokeWidth={2.5} />} title={plural(maxDownloads, "download")} detail={maxDownloads === 1 ? "One-time view" : "Then it's gone"} />
+        <Rule tone="bg-pink-200" icon={<KeyRound size={18} strokeWidth={2.5} />} title={hasPassword ? "Password locked" : "No password"} detail={hasPassword ? "Asked before anything shows" : "Anyone with the link"} />
       </ul>
 
       <div>
-        <Button variant="secondary" onClick={onReset}>Send another</Button>
+        <Button color="white" onClick={onReset}>Send another</Button>
       </div>
     </div>
   );
 }
 
-function Rule({ icon, title, detail }: { icon: ReactNode; title: string; detail: string }) {
+function Rule({ tone, icon, title, detail }: { tone: string; icon: ReactNode; title: string; detail: string }) {
   return (
-    <li className="flex items-start gap-3 rounded-xl border border-line bg-surface px-4 py-3">
-      <span className="mt-0.5 text-accent">{icon}</span>
+    <li className={`flex items-start gap-3 rounded-md border-2 border-black px-4 py-3 shadow-[4px_4px_0px_#000] ${tone}`}>
+      <span className="mt-0.5">{icon}</span>
       <span className="flex flex-col">
-        <span className="text-sm font-semibold">{title}</span>
-        <span className="text-xs text-muted">{detail}</span>
+        <span className="text-sm font-bold">{title}</span>
+        <span className="text-xs font-medium">{detail}</span>
       </span>
     </li>
   );
@@ -88,19 +82,25 @@ function Rule({ icon, title, detail }: { icon: ReactNode; title: string; detail:
 
 function SuccessMark() {
   return (
-    <motion.svg width="56" height="56" viewBox="0 0 56 56" aria-hidden initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 18 }}>
-      <circle cx="28" cy="28" r="26" className="fill-ok-soft" />
-      <motion.path
-        d="M17 29 l7 7 l15 -16"
-        fill="none"
-        className="stroke-ok"
-        strokeWidth="4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        initial={{ pathLength: 0 }}
-        animate={{ pathLength: 1 }}
-        transition={{ delay: 0.15, duration: 0.45, ease: "easeOut" }}
-      />
-    </motion.svg>
+    <motion.div
+      aria-hidden
+      className="grid size-16 shrink-0 place-items-center rounded-md border-2 border-black bg-lime-300"
+      initial={{ scale: 0.4, rotate: -20, boxShadow: "0px 0px 0px #000" }}
+      animate={{ scale: 1, rotate: 0, boxShadow: "5px 5px 0px #000" }}
+      transition={{ type: "spring", stiffness: 300, damping: 16 }}
+    >
+      <svg width="34" height="34" viewBox="0 0 34 34">
+        <motion.path
+          d="M7 18 l7 7 l14 -15"
+          fill="none"
+          stroke="#000"
+          strokeWidth="4.5"
+          strokeLinecap="square"
+          initial={{ pathLength: 0 }}
+          animate={{ pathLength: 1 }}
+          transition={{ delay: 0.2, duration: 0.35, ease: "easeOut" }}
+        />
+      </svg>
+    </motion.div>
   );
 }
