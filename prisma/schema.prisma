@@ -1,0 +1,64 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ShareStatus {
+  PENDING_UPLOAD
+  ACTIVE
+  EXHAUSTED
+  EXPIRED
+  DELETING
+  DELETED
+  FAILED
+}
+
+enum FileStatus {
+  PENDING_UPLOAD
+  UPLOADING
+  STORED
+  DELETING
+  DELETED
+  FAILED
+}
+
+model Share {
+  id                  String       @id @default(uuid()) @db.Uuid
+  tokenHash           String?      @unique
+  managementTokenHash String?      @unique
+  passwordHash        String?
+  maxDownloads        Int
+  downloadsUsed       Int          @default(0)
+  expiryMinutes       Int
+  expiresAt           DateTime?
+  status              ShareStatus  @default(PENDING_UPLOAD)
+  createdAt           DateTime     @default(now())
+  activatedAt         DateTime?
+  deletedAt           DateTime?
+  sharedFiles         SharedFile[]
+
+  @@index([status, expiresAt])
+  @@index([createdAt])
+}
+
+model SharedFile {
+  id              String     @id @default(uuid()) @db.Uuid
+  shareId         String     @db.Uuid
+  uploadTokenHash String?    @unique
+  originalName    String
+  storageKey      String     @unique
+  mimeType        String?
+  sizeBytes       BigInt
+  sha256          String?
+  status          FileStatus @default(PENDING_UPLOAD)
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  share           Share      @relation(fields: [shareId], references: [id], onDelete: Cascade)
+
+  @@index([shareId, status])
+  @@index([status, createdAt])
+}

@@ -1,0 +1,15 @@
+import "dotenv/config";
+import { z } from "zod";
+const schema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  FRONTEND_ORIGIN: z.string().url().default("http://localhost:5173"),
+  DATABASE_URL: z.string().min(1).default("postgresql://vault_user:change_me@localhost:5432/ephemeral_vault?schema=public"),
+  STORAGE_DIR: z.string().min(1).default(".vault-storage"),
+});
+const result = schema.safeParse(process.env);
+if (!result.success) {
+  const details = result.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; ");
+  throw new Error(`Invalid environment configuration: ${details}`);
+}
+export const env = result.data;
