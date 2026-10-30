@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, stat, utimes } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, symlink, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import type { PrismaClient } from "@prisma/client";
@@ -194,6 +194,29 @@ describe("private storage cleanup", () => {
   it("removes an already-missing storage object idempotently", async () => {
     const storage = await makeStorage();
     await expect(storage.removeArtifacts(storageKey)).resolves.toBe(0);
+  });
+
+  it("unlinks a storage symlink without following it", async ({ skip }) => {
+    const storage = await makeStorage();
+    const outsidePath = join(process.cwd(), `.test-symlink-target-${Date.now()}.txt`);
+    const linkPath = join(storageRoots.at(-1)!, storageKey);
+    await writeFile(outsidePath, "keep this target");
+    try {
+      await symlink(outsidePath, linkPath, "file");
+    } catch (error: unknown) {
+      await rm(outsidePath, { force: true });
+      const code = typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
+      if (code === "EPERM" || code === "EACCES" || code === "UNKNOWN") skip();
+      throw error;
+    }
+
+    try {
+      expect(await storage.removeArtifacts(storageKey)).toBe(1);
+      await expect(stat(linkPath)).rejects.toMatchObject({ code: "ENOENT" });
+      expect(await readFile(outsidePath, "utf8")).toBe("keep this target");
+    } finally {
+      await rm(outsidePath, { force: true });
+    }
   });
 });
 

@@ -1,4 +1,5 @@
 import { Router } from "express";
+import type { Request, Response } from "express";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import { env } from "../../config/env";
@@ -12,7 +13,47 @@ import { shareTokenSchema, unlockSchema } from "./receiver.schemas";
 import { DownloadService } from "./download.service";
 
 const idSchema = z.string().uuid();
-const rateLimitHandler = (_req: unknown, res: { setHeader: (name: string, value: string) => void; status: (code: number) => { json: (body: unknown) => void } }) => {
+const MAX_REJECTED_UPLOAD_DRAIN_BYTES = 100 * 1024 * 1024;
+const drainRequestBody = (req: Request): Promise<boolean> => {
+  if (req.readableEnded) return Promise.resolve(true);
+  if (req.destroyed) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    let receivedBytes = 0;
+    let settled = false;
+    const timeout = setTimeout(() => {
+      req.destroy();
+      finish(false);
+    }, 30_000);
+    timeout.unref();
+    const finish = (drained: boolean): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      req.off("data", onData);
+      req.off("end", onEnd);
+      req.off("close", onClose);
+      req.off("error", onError);
+      resolve(drained);
+    };
+    const onData = (chunk: Buffer): void => {
+      receivedBytes += chunk.length;
+      if (receivedBytes > MAX_REJECTED_UPLOAD_DRAIN_BYTES) {
+        req.destroy();
+        finish(false);
+      }
+    };
+    const onEnd = (): void => finish(true);
+    const onClose = (): void => finish(req.readableEnded);
+    const onError = (): void => finish(false);
+    req.on("data", onData);
+    req.once("end", onEnd);
+    req.once("close", onClose);
+    req.once("error", onError);
+    req.resume();
+  });
+};
+const rateLimitHandler = async (req: Request, res: Response): Promise<void> => {
+  if (req.path.includes("/files/") && !await drainRequestBody(req)) return;
   res.setHeader("Cache-Control", "no-store");
   res.status(429).json({ error: { status: 429, message: "Too many requests" } });
 };
@@ -41,14 +82,21 @@ export const createShareRouter = (
   router.put("/shares/:id/files/:fileId", uploadLimiter, async (req, res, next) => {
     const shareId = idSchema.safeParse(req.params.id);
     const fileId = idSchema.safeParse(req.params.fileId);
-    if (!shareId.success || !fileId.success) return next(new HttpError(400, "Share and file IDs must be UUIDs"));
+    if (!shareId.success || !fileId.success) {
+      if (!await drainRequestBody(req)) return;
+      return next(new HttpError(400, "Share and file IDs must be UUIDs"));
+    }
     if (req.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/octet-stream") {
+      if (!await drainRequestBody(req)) return;
       return next(new HttpError(415, "Content-Type must be application/octet-stream"));
     }
     try {
       const result = await service.upload(shareId.data, fileId.data, req.get("authorization"), req, req.get("content-length"));
       res.status(200).json(result);
-    } catch (error: unknown) { next(error); }
+    } catch (error: unknown) {
+      if (!await drainRequestBody(req)) return;
+      next(error);
+    }
   });
 
   router.post("/shares/:id/complete", completeLimiter, async (req, res, next) => {

@@ -30,6 +30,12 @@ afterEach(async () => {
 describe("share creation", () => {
   it("enforces expiry, download, file-count, and combined-size limits", () => {
     const base = { expiryMinutes: 10, maxDownloads: 3, files: [{ originalName: "report.pdf", sizeBytes: 12 }] };
+    for (const expiryMinutes of [10, 60, 1440]) {
+      expect(createShareSchema.safeParse({ ...base, expiryMinutes }).success).toBe(true);
+    }
+    for (const maxDownloads of [1, 3, 10]) {
+      expect(createShareSchema.safeParse({ ...base, maxDownloads }).success).toBe(true);
+    }
     expect(createShareSchema.safeParse(base).success).toBe(true);
     expect(createShareSchema.safeParse({ ...base, expiryMinutes: 11 }).success).toBe(false);
     expect(createShareSchema.safeParse({ ...base, maxDownloads: 2 }).success).toBe(false);
