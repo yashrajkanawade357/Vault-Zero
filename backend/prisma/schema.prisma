@@ -1,0 +1,98 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ShareStatus {
+  PENDING_UPLOAD
+  ACTIVE
+  EXHAUSTED
+  EXPIRED
+  DELETING
+  DELETED
+  FAILED
+}
+
+enum FileStatus {
+  PENDING_UPLOAD
+  UPLOADING
+  STORED
+  DELETING
+  DELETED
+  FAILED
+}
+
+model Share {
+  id                  String                @id @default(uuid()) @db.Uuid
+  tokenHash           String?               @unique
+  managementTokenHash String?               @unique
+  passwordHash        String?
+  maxDownloads        Int
+  downloadsUsed       Int                   @default(0)
+  expiryMinutes       Int
+  expiresAt           DateTime?
+  status              ShareStatus           @default(PENDING_UPLOAD)
+  createdAt           DateTime              @default(now())
+  activatedAt         DateTime?
+  deletedAt           DateTime?
+  cleanupClaimedAt    DateTime?
+  cleanupClaimToken   String?               @db.Uuid
+  cleanupAttempts     Int                   @default(0)
+  sharedFiles         SharedFile[]
+  receiverGrants      ReceiverAccessGrant[]
+  downloadLeases      DownloadLease[]
+
+  @@index([status, expiresAt])
+  @@index([createdAt])
+  @@index([status, cleanupClaimedAt])
+}
+
+model SharedFile {
+  id              String          @id @default(uuid()) @db.Uuid
+  shareId         String          @db.Uuid
+  uploadTokenHash String?         @unique
+  originalName    String
+  storageKey      String          @unique
+  mimeType        String?
+  sizeBytes       BigInt
+  sha256          String?
+  status          FileStatus      @default(PENDING_UPLOAD)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  share           Share           @relation(fields: [shareId], references: [id], onDelete: Cascade)
+  downloadLeases  DownloadLease[]
+
+  @@index([shareId, status])
+  @@index([status, createdAt])
+  @@index([status, updatedAt])
+}
+
+model ReceiverAccessGrant {
+  id        String   @id @default(uuid()) @db.Uuid
+  tokenHash String   @unique
+  shareId   String   @db.Uuid
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  share     Share    @relation(fields: [shareId], references: [id], onDelete: Cascade)
+
+  @@index([shareId, expiresAt])
+  @@index([expiresAt])
+}
+
+model DownloadLease {
+  id        String     @id @default(uuid()) @db.Uuid
+  shareId   String     @db.Uuid
+  fileId    String     @db.Uuid
+  expiresAt DateTime
+  createdAt DateTime   @default(now())
+  share     Share      @relation(fields: [shareId], references: [id], onDelete: Cascade)
+  file      SharedFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@index([shareId, expiresAt])
+  @@index([fileId, expiresAt])
+  @@index([expiresAt])
+}
