@@ -31,11 +31,11 @@ npm run build      # production build into dist/ (mocks off)
 The client in `src/lib/api.ts` calls relative `/api/v1` paths, matching `backend/`:
 
 1. `POST /shares` with `expiryMinutes`, `maxDownloads`, optional `password` and `files[]`.
-2. `PUT` each file to its `uploadUrl` with live progress. It sends `Authorization: Bearer uploadToken` for local-disk uploads, or the signed `headers` once uploads move to S3 presigned URLs.
+2. `PUT` each file to its `uploadUrl` with live progress. It sends `Authorization: Bearer uploadToken` for local-disk uploads, or, on Vercel, the signed `headers` for a direct upload to Supabase Storage.
 3. `POST /shares/:id/complete` with the `managementToken` to get the `shareToken`.
 4. The receiver opens `/vault/:shareToken`, which calls `GET /shares/:token`. A locked share answers only `{ passwordRequired: true }`.
 5. `POST /shares/:token/unlock` with the password returns an `accessToken` valid for up to 15 minutes. The page then calls `GET /shares/:token` again with it to get the file list and `downloadsRemaining`.
-6. `GET /shares/:token/files/:fileId/download` streams one file. It needs the `Authorization` header, so the page fetches it and saves the blob. Every file counts as one download.
+6. `GET /shares/:token/files/:fileId/download` counts one download. With local storage it streams the file, which the page saves as a blob. On Vercel it returns a 60-second signed Supabase URL, which the page opens. Every file counts as one download.
 
 Errors are read from `{ error: { status, code?, message } }`. `src/lib/errors.ts` switches on `code` first, then falls back to the HTTP status.
 

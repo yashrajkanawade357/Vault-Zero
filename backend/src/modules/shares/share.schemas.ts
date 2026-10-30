@@ -1,6 +1,8 @@
 import { z } from "zod";
 
 const MAX_TOTAL_BYTES = 100 * 1024 * 1024;
+// Supabase Storage caps a single object at 50 MB on the free plan.
+export const MAX_FILE_BYTES = 50 * 1024 * 1024;
 
 export const createShareSchema = z.object({
   expiryMinutes: z.union([z.literal(10), z.literal(60), z.literal(1440)]),
@@ -9,7 +11,7 @@ export const createShareSchema = z.object({
   files: z.array(z.object({
     originalName: z.string().min(1).max(255)
       .refine((name) => !/[\\/\u0000-\u001f\u007f]/.test(name) && name !== "." && name !== "..", "Must be a filename, not a path"),
-    sizeBytes: z.number().int().min(0).max(MAX_TOTAL_BYTES),
+    sizeBytes: z.number().int().min(0).max(MAX_FILE_BYTES),
     mimeType: z.string().min(1).max(255).optional(),
   }).strict()).min(1).max(10),
 }).strict().superRefine((value, context) => {

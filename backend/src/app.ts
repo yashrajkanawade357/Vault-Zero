@@ -6,6 +6,7 @@ import { errorHandler } from "./middleware/errorHandler";
 import { notFound } from "./middleware/notFound";
 import { healthRouter } from "./modules/health/health.routes";
 import { sharesRouter } from "./modules/shares/share.routes";
+import { backgroundCleanup, cleanupRouter } from "./modules/cleanup/cleanup.routes";
 import type { Router } from "express";
 export const createApp = (shareRoutes: Router = sharesRouter) => {
   const app = express();
@@ -19,6 +20,8 @@ export const createApp = (shareRoutes: Router = sharesRouter) => {
   });
   app.use(express.json({ limit: "1mb" }));
   app.use("/api/v1", healthRouter);
+  app.use("/api/v1", cleanupRouter);
+  app.use("/api/v1/shares", backgroundCleanup);
   app.use("/api/v1", shareRoutes);
   app.use(notFound);
   app.use(errorHandler);

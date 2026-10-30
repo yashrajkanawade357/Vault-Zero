@@ -6,7 +6,10 @@ import { hashSecretToken } from "../../lib/secretTokens";
 import { HttpError } from "../../middleware/errorHandler";
 import { ReceiverService, assertShareAvailable } from "./receiver.service";
 import type { FileStorage } from "./storage/fileStorage";
+import type { DirectStorage } from "./storage/supabaseStorage";
 import { DOWNLOAD_LEASE_REFRESH_MS, DOWNLOAD_LEASE_TTL_MS } from "./activityLeases";
+
+const SIGNED_DOWNLOAD_SECONDS = 60;
 
 type DownloadFile = {
   originalName: string;
@@ -25,7 +28,12 @@ const contentDisposition = (originalName: string): string => {
 export class DownloadService {
   private readonly receiverService: ReceiverService;
 
-  constructor(private readonly db: PrismaClient, private readonly storage: FileStorage, receiverService?: ReceiverService) {
+  constructor(
+    private readonly db: PrismaClient,
+    private readonly storage: FileStorage,
+    receiverService?: ReceiverService,
+    private readonly direct?: DirectStorage,
+  ) {
     this.receiverService = receiverService ?? new ReceiverService(db);
   }
 
@@ -46,6 +54,7 @@ export class DownloadService {
       select: { originalName: true, storageKey: true, sizeBytes: true, status: true },
     }) as DownloadFile | null;
     if (!file || file.status !== "STORED") throw new HttpError(404, "File unavailable");
+    if (this.direct) return this.downloadDirect(this.direct, share, fileId, file, authorization, response);
 
     let source: Readable;
     let leaseId: string | undefined;
@@ -63,50 +72,7 @@ export class DownloadService {
         source.destroy();
         return;
       }
-      // Lock the share while validating authorization, consuming quota, and installing the lease.
-      // Cleanup claims take the same row lock, so it cannot delete the file between these steps.
-      leaseId = await this.db.$transaction(async (transaction: Prisma.TransactionClient) => {
-        const available = await transaction.$queryRaw<Array<{ id: string }>>`
-          SELECT "id" FROM "Share"
-          WHERE "id" = ${share.id}::uuid
-            AND "status" = 'ACTIVE'::"ShareStatus"
-            AND "expiresAt" IS NOT NULL
-            AND "expiresAt" > ${new Date()}
-            AND "downloadsUsed" < "maxDownloads"
-          FOR UPDATE
-        `;
-        if (available.length !== 1) throw new HttpError(410, "Share is no longer available");
-        if (share.passwordHash && !await this.receiverService.hasValidAccessToken(share.id, authorization, transaction)) {
-          throw new HttpError(401, "Receiver authorization required");
-        }
-
-        // This conditional update remains the authoritative atomic download counter.
-        const counted = await transaction.$queryRaw<Array<{ id: string }>>`
-          UPDATE "Share"
-          SET "downloadsUsed" = "downloadsUsed" + 1,
-              "status" = CASE
-                WHEN "downloadsUsed" + 1 >= "maxDownloads" THEN 'EXHAUSTED'::"ShareStatus"
-                ELSE 'ACTIVE'::"ShareStatus"
-              END
-          WHERE "id" = ${share.id}::uuid
-            AND "status" = 'ACTIVE'::"ShareStatus"
-            AND "expiresAt" IS NOT NULL
-            AND "expiresAt" > ${new Date()}
-            AND "downloadsUsed" < "maxDownloads"
-          RETURNING "id"
-        `;
-        if (counted.length !== 1) throw new HttpError(410, "Share is no longer available");
-
-        const lease = await transaction.downloadLease.create({
-          data: {
-            shareId: share.id,
-            fileId,
-            expiresAt: new Date(Date.now() + DOWNLOAD_LEASE_TTL_MS),
-          },
-          select: { id: true },
-        });
-        return lease.id;
-      });
+      leaseId = await this.claimDownload(share, fileId, authorization);
 
       refreshTimer = setInterval(() => {
         if (refreshTask) return;
@@ -149,5 +115,75 @@ export class DownloadService {
         });
       }
     }
+  }
+
+  /**
+   * Locks the share while validating authorization, consuming quota, and installing the lease.
+   * Cleanup claims take the same row lock, so it cannot delete the file between these steps.
+   */
+  private claimDownload(share: { id: string; passwordHash: string | null }, fileId: string, authorization: string | undefined): Promise<string> {
+    return this.db.$transaction(async (transaction: Prisma.TransactionClient) => {
+      const available = await transaction.$queryRaw<Array<{ id: string }>>`
+        SELECT "id" FROM "Share"
+        WHERE "id" = ${share.id}::uuid
+          AND "status" = 'ACTIVE'::"ShareStatus"
+          AND "expiresAt" IS NOT NULL
+          AND "expiresAt" > ${new Date()}
+          AND "downloadsUsed" < "maxDownloads"
+        FOR UPDATE
+      `;
+      if (available.length !== 1) throw new HttpError(410, "Share is no longer available");
+      if (share.passwordHash && !await this.receiverService.hasValidAccessToken(share.id, authorization, transaction)) {
+        throw new HttpError(401, "Receiver authorization required");
+      }
+
+      // This conditional update remains the authoritative atomic download counter.
+      const counted = await transaction.$queryRaw<Array<{ id: string }>>`
+        UPDATE "Share"
+        SET "downloadsUsed" = "downloadsUsed" + 1,
+            "status" = CASE
+              WHEN "downloadsUsed" + 1 >= "maxDownloads" THEN 'EXHAUSTED'::"ShareStatus"
+              ELSE 'ACTIVE'::"ShareStatus"
+            END
+        WHERE "id" = ${share.id}::uuid
+          AND "status" = 'ACTIVE'::"ShareStatus"
+          AND "expiresAt" IS NOT NULL
+          AND "expiresAt" > ${new Date()}
+          AND "downloadsUsed" < "maxDownloads"
+        RETURNING "id"
+      `;
+      if (counted.length !== 1) throw new HttpError(410, "Share is no longer available");
+
+      const lease = await transaction.downloadLease.create({
+        data: {
+          shareId: share.id,
+          fileId,
+          expiresAt: new Date(Date.now() + DOWNLOAD_LEASE_TTL_MS),
+        },
+        select: { id: true },
+      });
+      return lease.id;
+    });
+  }
+
+  /** Object storage mode: count the download, then hand the browser a short-lived signed URL instead of streaming. */
+  private async downloadDirect(
+    direct: DirectStorage,
+    share: { id: string; passwordHash: string | null },
+    fileId: string,
+    file: DownloadFile,
+    authorization: string | undefined,
+    response: Response,
+  ): Promise<void> {
+    let url: string;
+    try {
+      // Sign before claiming quota so a missing object does not consume a download.
+      url = await direct.createDownloadUrl(file.storageKey, file.originalName, SIGNED_DOWNLOAD_SECONDS);
+    } catch {
+      throw new HttpError(404, "File unavailable");
+    }
+    // The lease is left to expire on its own: it keeps cleanup away from the object while the signed URL is live.
+    await this.claimDownload(share, fileId, authorization);
+    response.status(200).json({ url, expiresInSeconds: SIGNED_DOWNLOAD_SECONDS });
   }
 }

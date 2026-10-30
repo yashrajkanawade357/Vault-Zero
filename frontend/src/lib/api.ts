@@ -74,11 +74,27 @@ const httpApi: VaultApi = {
       throw new ApiError(0, "NETWORK", "Network error");
     }
     if (!res.ok) throw errorFromBody(res.status, await res.json().catch(() => null), res.headers.get("retry-after"));
+    // Object storage mode answers with a short-lived signed URL; local storage streams the file itself.
+    if (res.headers.get("content-type")?.includes("application/json")) {
+      const { url } = (await res.json()) as { url: string };
+      openSignedDownload(url);
+      return;
+    }
     saveBlob(await res.blob(), file.originalName);
   },
 };
 
 export const api: VaultApi = USE_MOCKS ? mockApi : httpApi;
+
+/** The signed URL already says "attachment", so following it saves the file without leaving the page. */
+function openSignedDownload(url: string) {
+  const link = document.createElement("a");
+  link.href = url;
+  link.rel = "noopener noreferrer";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
 
 export function toSession(view: Extract<VaultView, { passwordRequired: false }>, accessToken?: string): VaultSession {
   return { accessToken, expiresAt: view.expiresAt, downloadsRemaining: view.downloadsRemaining, files: view.files };

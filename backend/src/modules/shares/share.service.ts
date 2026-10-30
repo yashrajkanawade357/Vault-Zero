@@ -7,6 +7,7 @@ import { HttpError } from "../../middleware/errorHandler";
 import { generateSecretToken, hashSecretToken } from "../../lib/secretTokens";
 import type { CreateShareInput } from "./share.schemas";
 import type { FileStorage } from "./storage/fileStorage";
+import type { DirectStorage } from "./storage/supabaseStorage";
 import { UPLOAD_LEASE_REFRESH_MS } from "./activityLeases";
 
 const bearerToken = (value: string | undefined): string => {
@@ -16,7 +17,12 @@ const bearerToken = (value: string | undefined): string => {
 };
 
 export class ShareService {
-  constructor(private readonly db: PrismaClient, private readonly storage: FileStorage) {}
+  constructor(
+    private readonly db: PrismaClient,
+    private readonly storage: FileStorage,
+    /** When set, browsers upload straight to object storage through signed URLs instead of through this API. */
+    private readonly direct?: DirectStorage,
+  ) {}
 
   async create(input: CreateShareInput) {
     const managementToken = generateSecretToken();
@@ -43,6 +49,21 @@ export class ShareService {
       include: { sharedFiles: true },
     });
 
+    const direct = this.direct;
+    if (direct) {
+      return {
+        id: share.id,
+        status: share.status,
+        managementToken,
+        files: await Promise.all(share.sharedFiles.map(async (file) => ({
+          id: file.id,
+          originalName: file.originalName,
+          sizeBytes: Number(file.sizeBytes),
+          ...await direct.createUploadTarget(file.storageKey, file.mimeType ?? "application/octet-stream"),
+        }))),
+      };
+    }
+
     return {
       id: share.id,
       status: share.status,
@@ -58,6 +79,7 @@ export class ShareService {
   }
 
   async upload(shareId: string, fileId: string, authorization: string | undefined, source: Readable, contentLength?: string) {
+    if (this.direct) throw new HttpError(404, "Upload is unavailable");
     const rawToken = bearerToken(authorization);
     const file = await this.db.sharedFile.findFirst({ where: { id: fileId, shareId }, include: { share: true } });
     if (!file || file.share.status !== "PENDING_UPLOAD" || file.status !== "PENDING_UPLOAD" || file.uploadTokenHash !== hashSecretToken(rawToken)) {
@@ -134,6 +156,27 @@ export class ShareService {
     }
   }
 
+  /** Direct uploads bypass this API, so check each object landed with its declared size before activation. */
+  private async confirmDirectUploads(direct: DirectStorage, shareId: string, rawToken: string): Promise<void> {
+    const share = await this.db.share.findFirst({ where: { id: shareId }, include: { sharedFiles: true } });
+    if (!share || share.status !== "PENDING_UPLOAD" || share.managementTokenHash !== hashSecretToken(rawToken)) {
+      throw new HttpError(404, "Share cannot be completed");
+    }
+    for (const file of share.sharedFiles) {
+      if (file.status === "STORED") continue;
+      const size = await direct.sizeOf(file.storageKey);
+      if (size === null) throw new HttpError(409, "Every file must finish uploading before activation");
+      if (size !== Number(file.sizeBytes)) {
+        await this.storage.remove(file.storageKey).catch(() => undefined);
+        throw new HttpError(400, "Uploaded file size does not match its declaration");
+      }
+      await this.db.sharedFile.updateMany({
+        where: { id: file.id, shareId, status: "PENDING_UPLOAD" },
+        data: { status: "STORED", updatedAt: new Date() },
+      });
+    }
+  }
+
   private async refreshUploadLease(shareId: string, fileId: string): Promise<void> {
     const refreshed = await this.db.$transaction(async (transaction: Prisma.TransactionClient) => {
       const activeShare = await transaction.$queryRaw<Array<{ id: string }>>`
@@ -153,6 +196,7 @@ export class ShareService {
 
   async complete(shareId: string, authorization: string | undefined) {
     const rawToken = bearerToken(authorization);
+    if (this.direct) await this.confirmDirectUploads(this.direct, shareId, rawToken);
     const now = new Date();
     const result = await this.db.$transaction(async (transaction: Prisma.TransactionClient) => {
       const share = await transaction.share.findFirst({ where: { id: shareId }, include: { sharedFiles: true } });

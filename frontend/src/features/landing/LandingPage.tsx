@@ -133,7 +133,7 @@ function Sticker({ children, className, rotate, delay }: { children: ReactNode; 
 }
 
 const steps = [
-  { icon: UploadCloud, tone: "bg-cyan-200", title: "Drop your files", body: "Up to 10 files and 100 MB. They go straight from your browser to private storage." },
+  { icon: UploadCloud, tone: "bg-cyan-200", title: "Drop your files", body: "Up to 10 files, 50 MB each and 100 MB in total. They go straight from your browser to private storage." },
   { icon: Clock, tone: "bg-violet-200", title: "Light the fuse", body: "Pick 10 minutes, 1 hour or 24 hours, and 1, 3 or 10 downloads. Add a password if you want one." },
   { icon: Link2, tone: "bg-pink-200", title: "Send the link", body: "The receiver opens it, unlocks it and downloads. Then the link burns and the files are deleted." },
 ];

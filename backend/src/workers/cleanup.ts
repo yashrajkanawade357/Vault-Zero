@@ -2,9 +2,8 @@ import { env } from "../config/env";
 import { prisma } from "../lib/prisma";
 import { CleanupService } from "../modules/cleanup/cleanup.service";
 import { CleanupWorker } from "../modules/cleanup/cleanup.worker";
-import { LocalFileStorage } from "../modules/shares/storage/fileStorage";
+import { storage } from "../modules/shares/storage";
 
-const storage = new LocalFileStorage(env.STORAGE_DIR);
 const cleanupService = new CleanupService(prisma, storage, {
   pendingUploadTtlMs: env.PENDING_UPLOAD_TTL_MS,
   batchSize: env.CLEANUP_BATCH_SIZE,
