@@ -24,7 +24,7 @@ function activeShare(overrides: Record<string, unknown> = {}) {
     maxDownloads: 3,
     passwordHash: null,
     sharedFiles: [{
-      id: "internal-file-id",
+      id: "4b8f1c52-7f0e-4d1e-9a52-0a6f3c1d7e11",
       originalName: "private-report.pdf",
       sizeBytes: 1234n,
       mimeType: "application/pdf",
@@ -54,9 +54,10 @@ describe("recipient share lookup", () => {
     expect(shareFindUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { tokenHash: hashSecretToken(rawShareToken) } }));
     expect(response).toMatchObject({
       passwordRequired: false,
-      files: [{ originalName: "private-report.pdf", sizeBytes: 1234, mimeType: "application/pdf" }],
+      downloadsRemaining: 3,
+      files: [{ id: "4b8f1c52-7f0e-4d1e-9a52-0a6f3c1d7e11", originalName: "private-report.pdf", sizeBytes: 1234, mimeType: "application/pdf" }],
     });
-    expect(JSON.stringify(response)).not.toMatch(/internal-file-id|management hash|private-storage-key|private-file-digest|private-upload-hash|tokenHash|passwordHash/);
+    expect(JSON.stringify(response)).not.toMatch(/management hash|private-storage-key|private-file-digest|private-upload-hash|tokenHash|passwordHash/);
   });
 
   it("rejects invalid share tokens", async () => {

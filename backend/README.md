@@ -52,7 +52,7 @@ Share creation is limited to 10 requests per IP per 15 minutes, uploads and down
 
 ### Recipient metadata and password unlock
 
-`GET /shares/:token` accepts the raw 43-character share token in the URL. For an active unprotected share it returns expiry and file name, size, and MIME type metadata. A protected share returns only `{ "passwordRequired": true }` until the recipient unlocks it. An authorized request must include `Authorization: Bearer <accessToken>`.
+`GET /shares/:token` accepts the raw 43-character share token in the URL. For an active unprotected share it returns the expiry, `downloadsRemaining`, and each file's `id`, name, size, and MIME type. The file `id` is what the download route takes. A protected share returns only `{ "passwordRequired": true }` until the recipient unlocks it. An authorized request must include `Authorization: Bearer <accessToken>`.
 
 `POST /shares/:token/unlock` accepts `{ "password": "..." }`. A correct password returns a one-time receiver access token. Only its SHA-256 hash is stored. The grant is associated with that share and expires within 15 minutes, capped by the share's remaining lifetime. Unlock attempts are limited to 5 per IP per 15 minutes. Recipient responses use `Cache-Control: no-store`.
 

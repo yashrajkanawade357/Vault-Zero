@@ -27,11 +27,15 @@ export function assertShareAvailable(share: ShareAvailability, now: Date): asser
 
 const metadataFor = (share: {
   expiresAt: Date;
-  sharedFiles: Array<{ originalName: string; sizeBytes: bigint; mimeType: string | null }>;
+  downloadsUsed: number;
+  maxDownloads: number;
+  sharedFiles: Array<{ id: string; originalName: string; sizeBytes: bigint; mimeType: string | null }>;
 }) => ({
   passwordRequired: false,
   expiresAt: share.expiresAt.toISOString(),
+  downloadsRemaining: Math.max(0, share.maxDownloads - share.downloadsUsed),
   files: share.sharedFiles.map((file) => ({
+    id: file.id,
     originalName: file.originalName,
     sizeBytes: Number(file.sizeBytes),
     mimeType: file.mimeType,
@@ -53,7 +57,7 @@ export class ReceiverService {
         passwordHash: true,
         sharedFiles: {
           where: { status: "STORED" },
-          select: { originalName: true, sizeBytes: true, mimeType: true },
+          select: { id: true, originalName: true, sizeBytes: true, mimeType: true },
         },
       },
     });

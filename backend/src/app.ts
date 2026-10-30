@@ -9,6 +9,8 @@ import { sharesRouter } from "./modules/shares/share.routes";
 import type { Router } from "express";
 export const createApp = (shareRoutes: Router = sharesRouter) => {
   const app = express();
+  // Behind nginx or a load balancer, rate limits need the real client IP.
+  if (env.TRUST_PROXY > 0) app.set("trust proxy", env.TRUST_PROXY);
   app.use(helmet());
   app.use(cors({ origin: env.FRONTEND_ORIGIN }));
   app.use((req, res, next) => {
