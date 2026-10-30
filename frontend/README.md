@@ -17,6 +17,15 @@ npm run build      # production build into dist/ (mocks off)
 
 `VITE_USE_MOCKS=true` (set in `.env.development`) swaps the HTTP client for an in-browser mock in `src/lib/mockApi.ts`. Mock shares live in localStorage, so a share link opened in another tab still works. A "Mock API" badge shows in the header while mocks are on.
 
+## Routes
+
+| Path | Page |
+| --- | --- |
+| `/` | Landing page: hero with a live demo vault, how it works, rules, what is never kept |
+| `/send` | Sender portal: pick files, set expiry, download limit and password, then get the link |
+| `/vault/:token` | Receiver vault: password lock screen, countdown, file downloads |
+| `*` | Gone page for expired or unknown links |
+
 ## API
 
 The client in `src/lib/api.ts` calls relative `/api/v1` paths, matching the `backend` branch:
