@@ -1,0 +1,38 @@
+# Vault-Zero web
+
+React 19 + Vite + TypeScript frontend for Vault-Zero: the sender upload portal (`/`) and the receiver vault (`/vault/:shareToken`).
+
+Tailwind CSS v4, TanStack Query, React Router 7, Motion and Lucide icons.
+
+## Run it
+
+```sh
+npm install
+npm run dev        # built-in mock API, no backend needed
+npm run dev:real   # real backend on http://localhost:3000 via the Vite proxy
+npm run build      # production build into dist/ (mocks off)
+```
+
+`VITE_USE_MOCKS=true` (set in `.env.development`) swaps the HTTP client for an in-browser mock in `src/lib/mockApi.ts`. Mock shares live in localStorage, so a share link opened in another tab still works. A "Mock API" badge shows in the header while mocks are on.
+
+## API
+
+The client in `src/lib/api.ts` calls relative `/api/v1` paths, matching the `backend` branch:
+
+1. `POST /shares` with `expiryMinutes`, `maxDownloads`, optional `password` and `files[]`.
+2. `PUT` each file to its `uploadUrl` with live progress. It sends `Authorization: Bearer uploadToken` for local-disk uploads, or the signed `headers` once uploads move to S3 presigned URLs.
+3. `POST /shares/:id/complete` with the `managementToken` to get the `shareToken`.
+
+The receiver endpoints (`GET /vault/:token`, `POST /vault/:token/unlock`, `POST /vault/:token/download`) are not on the backend yet. Their expected shapes are in `src/lib/types.ts`, and only the mock implements them for now.
+
+Errors are read from `{ error: { status, code?, message } }`. `src/lib/errors.ts` switches on `code` first, then falls back to the HTTP status.
+
+## Layout
+
+```
+src/
+  lib/            api client, mock API, types, limits, formatting, error messages
+  components/     Button, Segmented, PasswordInput, Alert
+  features/upload Dropzone, FileList, UploadProgress, ShareLink, UploadPage
+  features/vault  LockScreen, UnlockedView, CountdownRing, Gone, VaultPage
+```
