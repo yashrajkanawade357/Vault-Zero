@@ -5,60 +5,50 @@ import { useState } from "react";
 import { Alert } from "../../components/Alert";
 import { Button, TextButton } from "../../components/Button";
 import { card } from "../../components/nb";
-import { api, startDownloads } from "../../lib/api";
+import { downloadFiles } from "../../lib/api";
 import { isApiError, isGone, messageFor } from "../../lib/errors";
 import { formatBytes, plural } from "../../lib/format";
-import type { DownloadResponse, UnlockResponse } from "../../lib/types";
+import type { VaultFile, VaultSession } from "../../lib/types";
 import { FileTile } from "../upload/FileList";
 import { CountdownRing } from "./CountdownRing";
 
 interface Props {
   token: string;
-  session: UnlockResponse;
+  session: VaultSession;
   remainingMs: number;
-  requiresPassword: boolean;
-  onDownloaded: (result: DownloadResponse) => void;
-  /** Access tokens are single use and short lived; ask for a fresh one. */
+  /** Called with how many downloads the share has left after each file. */
+  onDownloaded: (downloadsRemaining: number) => void;
+  /** The receiver grant lasts 15 minutes; ask for the password again once it lapses. */
   onNeedsUnlock: (reason: string) => void;
   onGone: () => void;
 }
 
-const AGAIN = "For safety, each download needs the password again.";
-const needsUnlock = (error: unknown) => (error instanceof Error && error.message === "needs-unlock") || (isApiError(error) && error.status === 401);
+const AGAIN = "Your access timed out. Enter the password again to keep downloading.";
+const needsUnlock = (error: unknown) => isApiError(error) && error.status === 401;
 
-export function UnlockedView({ token, session, remainingMs, requiresPassword, onDownloaded, onNeedsUnlock, onGone }: Props) {
-  const [confirming, setConfirming] = useState(false);
+export function UnlockedView({ token, session, remainingMs, onDownloaded, onNeedsUnlock, onGone }: Props) {
+  const [pending, setPending] = useState<VaultFile[] | null>(null);
   const [downloadedOnce, setDownloadedOnce] = useState(false);
   const total = session.files.reduce((s, f) => s + f.sizeBytes, 0);
-  const last = session.downloadsRemaining === 1;
-  const hasToken = Boolean(session.accessToken);
+  const remaining = session.downloadsRemaining;
 
   const download = useMutation({
-    mutationFn: async () => {
-      let accessToken = session.accessToken;
-      // Passwordless vaults can quietly fetch a new access token.
-      if (!accessToken && !requiresPassword) accessToken = (await api.unlock(token)).accessToken;
-      if (!accessToken) throw new Error("needs-unlock");
-      const result = await api.download(token, accessToken);
-      await startDownloads(result.files);
-      return result;
+    mutationFn: async (files: VaultFile[]) => {
+      let left = remaining;
+      setPending(null);
+      await downloadFiles(token, files, session.accessToken, () => onDownloaded(--left));
     },
-    onSuccess: (result) => {
-      setConfirming(false);
-      setDownloadedOnce(true);
-      onDownloaded(result);
-    },
+    onSuccess: () => setDownloadedOnce(true),
     onError: (error) => {
-      setConfirming(false);
       if (isGone(error)) return onGone();
-      if (needsUnlock(error) && requiresPassword) onNeedsUnlock(AGAIN);
+      if (needsUnlock(error) && session.accessToken) onNeedsUnlock(AGAIN);
     },
   });
 
-  const onClick = () => {
-    if (!hasToken && requiresPassword) return onNeedsUnlock(AGAIN);
-    if (last && !confirming) return setConfirming(true);
-    download.mutate();
+  // Each file is one download, so a last-download warning is due when this click would use up the rest.
+  const start = (files: VaultFile[]) => {
+    if (files.length >= remaining && pending?.length !== files.length) return setPending(files);
+    download.mutate(files);
   };
 
   const shownError = download.error && !isGone(download.error) && !needsUnlock(download.error) ? messageFor(download.error) : null;
@@ -78,7 +68,7 @@ export function UnlockedView({ token, session, remainingMs, requiresPassword, on
           </span>
           <h1 className="font-display text-5xl font-black uppercase leading-none sm:text-6xl">{plural(session.files.length, "file")} waiting for you</h1>
           <p className="font-mono text-sm font-medium tabular-nums">
-            {formatBytes(total)} · {session.downloadsRemaining > 0 ? `${plural(session.downloadsRemaining, "download")} left` : "No downloads left"}
+            {formatBytes(total)} · {remaining > 0 ? `${plural(remaining, "download")} left` : "No downloads left"}
           </p>
         </div>
         <CountdownRing remainingMs={remainingMs} />
@@ -96,15 +86,26 @@ export function UnlockedView({ token, session, remainingMs, requiresPassword, on
             <FileTile name={file.originalName} type={file.mimeType} />
             <p className="min-w-0 flex-1 truncate text-sm font-bold" title={file.originalName}>{file.originalName}</p>
             <span className="font-mono text-sm font-medium tabular-nums">{formatBytes(file.sizeBytes)}</span>
+            {session.files.length > 1 && (
+              <button
+                type="button"
+                onClick={() => start([file])}
+                disabled={download.isPending || remaining <= 0}
+                className="grid size-9 place-items-center rounded-md border-2 border-black bg-lime-200 transition-shadow hover:bg-lime-300 hover:shadow-[2px_2px_0px_#000] disabled:opacity-50"
+                aria-label={`Download ${file.originalName}`}
+              >
+                <Download size={16} strokeWidth={2.5} />
+              </button>
+            )}
           </motion.li>
         ))}
       </ul>
 
       <AnimatePresence>
-        {confirming && (
+        {pending && (
           <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
             <div className="mb-1 mr-1 rounded-md border-2 border-black bg-orange-200 px-4 py-3 text-sm font-medium shadow-[4px_4px_0px_#000]">
-              <strong>This is the last download.</strong> The link burns as soon as it starts, so keep this tab open until every file has saved.
+              <strong>This uses up the last {plural(remaining, "download")}.</strong> Every file counts as one download, and the vault closes when they run out. Keep this tab open until everything has saved.
             </div>
           </motion.div>
         )}
@@ -113,12 +114,12 @@ export function UnlockedView({ token, session, remainingMs, requiresPassword, on
       <Alert message={shownError} />
 
       <div className="flex flex-wrap items-center gap-4">
-        <Button color={confirming ? "red" : "lime"} size="lg" onClick={onClick} disabled={download.isPending || session.downloadsRemaining <= 0}>
+        <Button color={pending ? "red" : "lime"} size="lg" onClick={() => start(pending ?? session.files)} disabled={download.isPending || remaining <= 0}>
           <Download size={18} strokeWidth={2.5} />
-          {download.isPending ? "Preparing secure links…" : confirming ? "Download and burn the link" : downloadedOnce ? "Download again" : session.files.length > 1 ? "Download all" : "Download"}
+          {download.isPending ? "Downloading…" : pending ? "Download and close the vault" : session.files.length > 1 ? "Download all" : downloadedOnce ? "Download again" : "Download"}
         </Button>
-        {confirming && <TextButton onClick={() => setConfirming(false)}>Not yet</TextButton>}
-        {downloadedOnce && !confirming && <span className="text-sm font-medium">Download started. Each link is valid for 60 seconds.</span>}
+        {pending && <TextButton onClick={() => setPending(null)}>Not yet</TextButton>}
+        {downloadedOnce && !pending && <span className="text-sm font-medium">Saved to your downloads folder.</span>}
       </div>
     </motion.section>
   );

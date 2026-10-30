@@ -1,6 +1,7 @@
 import { ApiError, errorFromBody } from "./errors";
 import { mockApi } from "./mockApi";
-import type { UploadTarget, VaultApi } from "./types";
+import { saveBlob } from "./saveBlob";
+import type { UploadTarget, VaultApi, VaultFile, VaultSession, VaultView } from "./types";
 
 const BASE = "/api/v1";
 
@@ -59,32 +60,48 @@ const httpApi: VaultApi = {
   uploadFile: uploadWithProgress,
   completeShare: (id, managementToken) =>
     request(`/shares/${id}/complete`, { method: "POST", headers: { Authorization: `Bearer ${managementToken}` } }),
-  getVault: (token) => request(`/vault/${encodeURIComponent(token)}`),
+  getVault: (token, accessToken) =>
+    request(`/shares/${encodeURIComponent(token)}`, { headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {} }),
   unlock: (token, password) =>
-    request(`/vault/${encodeURIComponent(token)}/unlock`, { method: "POST", body: JSON.stringify(password ? { password } : {}) }),
-  download: (token, accessToken) =>
-    request(`/vault/${encodeURIComponent(token)}/download`, { method: "POST", headers: { Authorization: `Bearer ${accessToken}` } }),
+    request(`/shares/${encodeURIComponent(token)}/unlock`, { method: "POST", body: JSON.stringify({ password }) }),
+  async downloadFile(token, file, accessToken) {
+    let res: Response;
+    try {
+      res = await fetch(`${BASE}/shares/${encodeURIComponent(token)}/files/${file.id}/download`, {
+        headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+      });
+    } catch {
+      throw new ApiError(0, "NETWORK", "Network error");
+    }
+    if (!res.ok) throw errorFromBody(res.status, await res.json().catch(() => null), res.headers.get("retry-after"));
+    saveBlob(await res.blob(), file.originalName);
+  },
 };
 
 export const api: VaultApi = USE_MOCKS ? mockApi : httpApi;
 
-/** Starts each presigned download in turn; browsers block several started in the same tick. */
-export function startDownloads(files: { originalName: string; downloadUrl: string }[]): Promise<void> {
-  return files.reduce<Promise<void>>(
-    (chain, file, index) =>
-      chain.then(
-        () =>
-          new Promise((resolve) => {
-            const link = document.createElement("a");
-            link.href = file.downloadUrl;
-            link.download = file.originalName;
-            link.rel = "noopener";
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-            setTimeout(resolve, index === files.length - 1 ? 0 : 600);
-          }),
-      ),
-    Promise.resolve(),
-  );
+export function toSession(view: Extract<VaultView, { passwordRequired: false }>, accessToken?: string): VaultSession {
+  return { accessToken, expiresAt: view.expiresAt, downloadsRemaining: view.downloadsRemaining, files: view.files };
+}
+
+/** Unlocks a password-protected share, then reads its file list with the new grant. */
+export async function openVault(token: string, password: string): Promise<VaultSession> {
+  const grant = await api.unlock(token, password);
+  const view = await api.getVault(token, grant.accessToken);
+  if (view.passwordRequired) throw new ApiError(401, undefined, "Incorrect password");
+  return toSession(view, grant.accessToken);
+}
+
+/** Downloads files one after another, pausing so browsers allow several saves. Stops at the first failure. */
+export async function downloadFiles(
+  token: string,
+  files: Pick<VaultFile, "id" | "originalName">[],
+  accessToken: string | undefined,
+  onEach: (done: number) => void,
+) {
+  for (const [index, file] of files.entries()) {
+    await api.downloadFile(token, file, accessToken);
+    onEach(index + 1);
+    if (index < files.length - 1) await new Promise((r) => setTimeout(r, 400));
+  }
 }

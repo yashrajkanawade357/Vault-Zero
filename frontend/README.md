@@ -28,15 +28,18 @@ npm run build      # production build into dist/ (mocks off)
 
 ## API
 
-The client in `src/lib/api.ts` calls relative `/api/v1` paths, matching the `backend` branch:
+The client in `src/lib/api.ts` calls relative `/api/v1` paths, matching `backend/`:
 
 1. `POST /shares` with `expiryMinutes`, `maxDownloads`, optional `password` and `files[]`.
 2. `PUT` each file to its `uploadUrl` with live progress. It sends `Authorization: Bearer uploadToken` for local-disk uploads, or the signed `headers` once uploads move to S3 presigned URLs.
 3. `POST /shares/:id/complete` with the `managementToken` to get the `shareToken`.
-
-The receiver endpoints (`GET /vault/:token`, `POST /vault/:token/unlock`, `POST /vault/:token/download`) are not on the backend yet. Their expected shapes are in `src/lib/types.ts`, and only the mock implements them for now.
+4. The receiver opens `/vault/:shareToken`, which calls `GET /shares/:token`. A locked share answers only `{ passwordRequired: true }`.
+5. `POST /shares/:token/unlock` with the password returns an `accessToken` valid for up to 15 minutes. The page then calls `GET /shares/:token` again with it to get the file list and `downloadsRemaining`.
+6. `GET /shares/:token/files/:fileId/download` streams one file. It needs the `Authorization` header, so the page fetches it and saves the blob. Every file counts as one download.
 
 Errors are read from `{ error: { status, code?, message } }`. `src/lib/errors.ts` switches on `code` first, then falls back to the HTTP status.
+
+In production, nginx (`nginx.conf`, used by the `Dockerfile`) serves `dist/` and proxies `/api` to the API container, so the frontend and API share one origin.
 
 ## Layout
 

@@ -6,15 +6,15 @@ import { Alert } from "../../components/Alert";
 import { Button } from "../../components/Button";
 import { PasswordInput } from "../../components/PasswordInput";
 import { dialog } from "../../components/nb";
-import { api } from "../../lib/api";
+import { openVault } from "../../lib/api";
 import { isApiError, messageFor } from "../../lib/errors";
-import type { UnlockResponse } from "../../lib/types";
+import type { VaultSession } from "../../lib/types";
 import { useNow } from "../../lib/useNow";
 
 interface Props {
   token: string;
   note?: string;
-  onUnlocked: (session: UnlockResponse) => void;
+  onUnlocked: (session: VaultSession) => void;
   onGone: () => void;
 }
 
@@ -26,11 +26,11 @@ export function LockScreen({ token, note, onUnlocked, onGone }: Props) {
   const locked = lockedUntil > now;
 
   const unlock = useMutation({
-    mutationFn: () => api.unlock(token, password),
+    mutationFn: () => openVault(token, password),
     onSuccess: onUnlocked,
     onError: (error) => {
       if (!isApiError(error)) return;
-      if (error.status === 404 || error.code === "VAULT_GONE") return onGone();
+      if (error.status === 404 || error.status === 410 || error.code === "VAULT_GONE") return onGone();
       if (error.status === 429) setLockedUntil(Date.now() + (error.retryAfter ?? 60) * 1000);
       if (error.status === 401) {
         setPassword("");

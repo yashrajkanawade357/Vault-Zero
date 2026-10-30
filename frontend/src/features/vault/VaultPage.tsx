@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useParams } from "react-router";
 import { Alert } from "../../components/Alert";
 import { Button } from "../../components/Button";
-import { api } from "../../lib/api";
+import { api, toSession } from "../../lib/api";
 import { isGone, messageFor } from "../../lib/errors";
-import type { UnlockResponse } from "../../lib/types";
+import type { VaultSession } from "../../lib/types";
 import { useNow } from "../../lib/useNow";
 import { Gone } from "./Gone";
 import { LockScreen } from "./LockScreen";
@@ -21,21 +21,17 @@ export function VaultPage() {
 }
 
 function Vault({ token }: { token: string }) {
-  const [session, setSession] = useState<UnlockResponse | null>(null);
+  const [session, setSession] = useState<VaultSession | null>(null);
   const [gone, setGone] = useState<GoneState>(null);
   const [lockNote, setLockNote] = useState<string>();
-  const [autoError, setAutoError] = useState<unknown>(null);
-  const autoStarted = useRef(false);
   const now = useNow(1000);
 
   const status = useQuery({ queryKey: ["vault", token], queryFn: () => api.getVault(token), staleTime: Infinity });
 
-  // Vaults without a password open straight away; the same /unlock call keeps one flow.
+  // Vaults without a password hand over their file list straight away.
   useEffect(() => {
-    if (!status.data || status.data.requiresPassword || session || autoStarted.current) return;
-    autoStarted.current = true;
-    api.unlock(token).then(setSession, (error) => (isGone(error) ? setGone("gone") : setAutoError(error)));
-  }, [status.data, session, token]);
+    if (status.data && !status.data.passwordRequired && !session) setSession(toSession(status.data));
+  }, [status.data, session]);
 
   const remainingMs = session ? new Date(session.expiresAt).getTime() - now : Infinity;
   useEffect(() => {
@@ -47,11 +43,11 @@ function Vault({ token }: { token: string }) {
   if (gone || (status.error && isGone(status.error))) {
     key = "gone";
     view = <Gone afterLastDownload={gone === "after-last-download"} />;
-  } else if (status.error || autoError) {
+  } else if (status.error) {
     key = "error";
     view = (
       <div className="flex flex-col gap-4">
-        <Alert message={messageFor(status.error ?? autoError)} />
+        <Alert message={messageFor(status.error)} />
         <div><Button color="white" onClick={() => window.location.reload()}>Try again</Button></div>
       </div>
     );
@@ -62,10 +58,9 @@ function Vault({ token }: { token: string }) {
         token={token}
         session={session}
         remainingMs={remainingMs}
-        requiresPassword={Boolean(status.data?.requiresPassword)}
-        onDownloaded={(result) => {
-          if (result.downloadsRemaining <= 0) setGone("after-last-download");
-          else setSession({ ...session, accessToken: "", downloadsRemaining: result.downloadsRemaining });
+        onDownloaded={(downloadsRemaining) => {
+          if (downloadsRemaining <= 0) setGone("after-last-download");
+          else setSession({ ...session, downloadsRemaining });
         }}
         onNeedsUnlock={(reason) => {
           setLockNote(reason);
@@ -74,7 +69,7 @@ function Vault({ token }: { token: string }) {
         onGone={() => setGone("gone")}
       />
     );
-  } else if (status.data?.requiresPassword) {
+  } else if (status.data?.passwordRequired) {
     key = "locked";
     view = <LockScreen token={token} note={lockNote} onUnlocked={setSession} onGone={() => setGone("gone")} />;
   } else {

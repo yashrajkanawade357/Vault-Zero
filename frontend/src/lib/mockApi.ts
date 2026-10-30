@@ -1,4 +1,5 @@
 import { ApiError } from "./errors";
+import { saveBlob } from "./saveBlob";
 import type { VaultApi, VaultFile } from "./types";
 
 // In-browser stand-in for the backend, enabled with VITE_USE_MOCKS=true.
@@ -51,7 +52,12 @@ function findActive(db: Record<string, MockShare>, shareToken: string): [string,
   return entry;
 }
 
+const GRANT_MS = 15 * 60_000;
 const accessTokens = new Map<string, { shareToken: string; expires: number }>();
+const grantFor = (shareToken: string, accessToken?: string) => {
+  const grant = accessToken ? accessTokens.get(accessToken) : undefined;
+  return grant && grant.shareToken === shareToken && grant.expires > Date.now() ? grant : undefined;
+};
 
 export const mockApi: VaultApi = {
   async createShare(input) {
@@ -100,10 +106,16 @@ export const mockApi: VaultApi = {
     return { status: "ACTIVE", shareToken: share.shareToken, expiresAt: new Date(share.expiresAt).toISOString() };
   },
 
-  async getVault(shareToken) {
+  async getVault(shareToken, accessToken) {
     await wait(300);
     const [, share] = findActive(read(), shareToken);
-    return { requiresPassword: Boolean(share.password) };
+    if (share.password && !grantFor(shareToken, accessToken)) return { passwordRequired: true };
+    return {
+      passwordRequired: false,
+      expiresAt: new Date(share.expiresAt!).toISOString(),
+      downloadsRemaining: share.maxDownloads - share.used,
+      files: share.files,
+    };
   },
 
   async unlock(shareToken, password) {
@@ -113,7 +125,7 @@ export const mockApi: VaultApi = {
     if (share.lockedUntil && share.lockedUntil > Date.now()) {
       throw new ApiError(429, "RATE_LIMITED", "Too many requests", Math.ceil((share.lockedUntil - Date.now()) / 1000));
     }
-    if (share.password && share.password !== password) {
+    if (share.password !== password) {
       share.failedAttempts++;
       if (share.failedAttempts >= 5) {
         share.failedAttempts = 0;
@@ -127,26 +139,25 @@ export const mockApi: VaultApi = {
     share.failedAttempts = 0;
     write(db);
     const accessToken = randomToken();
-    accessTokens.set(accessToken, { shareToken, expires: Date.now() + 120_000 });
-    return { accessToken, expiresAt: new Date(share.expiresAt!).toISOString(), downloadsRemaining: share.maxDownloads - share.used, files: share.files };
+    const expires = Math.min(Date.now() + GRANT_MS, share.expiresAt!);
+    accessTokens.set(accessToken, { shareToken, expires });
+    return { accessToken, expiresAt: new Date(expires).toISOString() };
   },
 
-  async download(shareToken, accessToken) {
+  async downloadFile(shareToken, file, accessToken) {
     await wait(450);
-    const grant = accessTokens.get(accessToken);
-    accessTokens.delete(accessToken);
-    if (!grant || grant.shareToken !== shareToken || grant.expires < Date.now()) throw new ApiError(401, "ACCESS_EXPIRED", "Access token expired");
     const db = read();
     const [, share] = findActive(db, shareToken);
+    if (share.password && !grantFor(shareToken, accessToken)) throw new ApiError(401, "ACCESS_EXPIRED", "Receiver authorization required");
+    const stored = share.files.find((f) => f.id === file.id);
+    if (!stored) throw new ApiError(404, undefined, "File unavailable");
     share.used++;
     write(db);
-    return {
-      downloadsRemaining: share.maxDownloads - share.used,
-      files: share.files.map((f) => ({
-        id: f.id,
-        originalName: `${f.originalName}.mock.txt`,
-        downloadUrl: URL.createObjectURL(new Blob([`Mock download of ${f.originalName} (${f.sizeBytes} bytes).\nThe real file comes from a 60-second S3 link.\n`], { type: "text/plain" })),
-      })),
-    };
+    saveBlob(
+      new Blob([`Mock download of ${stored.originalName} (${stored.sizeBytes} bytes).
+The real file streams from the backend.
+`], { type: "text/plain" }),
+      `${stored.originalName}.mock.txt`,
+    );
   },
 };
