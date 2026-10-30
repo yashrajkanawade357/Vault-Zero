@@ -15,7 +15,6 @@ export class CleanupWorker {
     console.info("Cleanup worker started", { intervalMs: this.intervalMs });
     void this.runCycle();
     this.timer = setInterval(() => { void this.runCycle(); }, this.intervalMs);
-    this.timer.unref();
   }
 
   async stop(): Promise<void> {

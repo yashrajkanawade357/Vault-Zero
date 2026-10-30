@@ -198,27 +198,40 @@ describe("private storage cleanup", () => {
 });
 
 describe("cleanup worker process", () => {
-  it("runs immediately, prevents overlapping cycles, and waits during graceful shutdown", async () => {
+  it("runs immediately and on schedule, stays referenced, handles errors, prevents overlap, and stops gracefully", async () => {
     vi.useFakeTimers();
-    let finish: (() => void) | undefined;
-    const runOnce = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
+    vi.spyOn(console, "info").mockImplementation(() => undefined);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    let finishFirst: (() => void) | undefined;
+    let finishThird: (() => void) | undefined;
+    const runOnce = vi.fn()
+      .mockImplementationOnce(() => new Promise<void>((resolve) => { finishFirst = resolve; }))
+      .mockRejectedValueOnce(new Error("temporary database failure"))
+      .mockImplementationOnce(() => new Promise<void>((resolve) => { finishThird = resolve; }));
     const worker = new CleanupWorker({ runOnce } as never, 10_000);
     try {
       worker.start();
       expect(runOnce).toHaveBeenCalledTimes(1);
+      const timer = (worker as unknown as { timer: NodeJS.Timeout }).timer;
+      expect(timer.hasRef()).toBe(true);
+
       await vi.advanceTimersByTimeAsync(20_000);
       expect(runOnce).toHaveBeenCalledTimes(1);
-      finish?.();
-      await Promise.resolve();
+      finishFirst?.();
       await vi.advanceTimersByTimeAsync(10_000);
       expect(runOnce).toHaveBeenCalledTimes(2);
-      finish?.();
+
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(runOnce).toHaveBeenCalledTimes(3);
+
       const stopping = worker.stop();
-      await vi.runAllTimersAsync();
-      finish?.();
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(runOnce).toHaveBeenCalledTimes(3);
+      finishThird?.();
       await stopping;
     } finally {
       vi.useRealTimers();
+      vi.restoreAllMocks();
     }
   });
 });
