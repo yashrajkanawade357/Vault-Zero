@@ -13,7 +13,7 @@ type ShareAvailability = {
   maxDownloads: number;
 };
 
-function assertShareAvailable(share: ShareAvailability, now: Date): asserts share is ShareAvailability & { expiresAt: Date } {
+export function assertShareAvailable(share: ShareAvailability, now: Date): asserts share is ShareAvailability & { expiresAt: Date } {
   if (share.status === "EXPIRED" || share.status === "EXHAUSTED" || share.status === "DELETING" || share.status === "DELETED") {
     throw new HttpError(410, "Share is no longer available");
   }
@@ -62,19 +62,23 @@ export class ReceiverService {
 
     if (!share.passwordHash) return metadataFor(share);
 
-    const bearerMatch = authorization?.match(/^Bearer ([A-Za-z0-9_-]{43})$/);
-    if (!bearerMatch) return { passwordRequired: true };
+    if (!await this.hasValidAccessToken(share.id, authorization)) return { passwordRequired: true };
+    return metadataFor(share);
+  }
 
+  async hasValidAccessToken(shareId: string, authorization?: string): Promise<boolean> {
+    const bearerMatch = authorization?.match(/^Bearer ([A-Za-z0-9_-]{43})$/);
+    if (!bearerMatch) return false;
+    const now = new Date();
     const grant = await this.db.receiverAccessGrant.findFirst({
       where: {
         tokenHash: hashSecretToken(bearerMatch[1]),
-        shareId: share.id,
-        expiresAt: { gt: new Date() },
+        shareId,
+        expiresAt: { gt: now },
       },
       select: { shareId: true, expiresAt: true },
     });
-    if (!grant || grant.shareId !== share.id || grant.expiresAt.getTime() <= Date.now()) return { passwordRequired: true };
-    return metadataFor(share);
+    return Boolean(grant && grant.shareId === shareId && grant.expiresAt.getTime() > now.getTime());
   }
 
   async unlock(rawShareToken: string, password: string) {

@@ -1,6 +1,6 @@
 # Ephemeral Vault API
 
-Backend for Ephemeral Vault, a temporary file-sharing service. The backend supports share creation, authenticated streamed uploads to private local storage, activation, and recipient metadata access with password unlock. Downloads and cleanup remain future phases.
+Backend for Ephemeral Vault, a temporary file-sharing service. The backend supports share creation, streamed uploads to private local storage, activation, recipient metadata access with password unlock, and quota-limited file downloads. Cleanup remains a future phase.
 
 ## Technologies
 
@@ -48,13 +48,19 @@ The `201` response contains the share ID, one-time `managementToken`, and a one-
 
 `POST /shares/:id/complete` requires `Authorization: Bearer <managementToken>`. It returns `409` until all files are stored. On successful activation the response includes the share token once and the expiry timestamp. Expiry starts at activation, and the management and upload token hashes are removed.
 
-Share creation is limited to 10 requests per IP per 15 minutes, uploads to 120, and completion attempts to 20. These limits use the process-local memory store and reset when the server restarts.
+Share creation is limited to 10 requests per IP per 15 minutes, uploads and downloads to 120, and completion attempts to 20. These limits use the process-local memory store and reset when the server restarts.
 
 ### Recipient metadata and password unlock
 
 `GET /shares/:token` accepts the raw 43-character share token in the URL. For an active unprotected share it returns expiry and file name, size, and MIME type metadata. A protected share returns only `{ "passwordRequired": true }` until the recipient unlocks it. An authorized request must include `Authorization: Bearer <accessToken>`.
 
 `POST /shares/:token/unlock` accepts `{ "password": "..." }`. A correct password returns a one-time receiver access token. Only its SHA-256 hash is stored. The grant is associated with that share and expires within 15 minutes, capped by the share's remaining lifetime. Unlock attempts are limited to 5 per IP per 15 minutes. Recipient responses use `Cache-Control: no-store`.
+
+### File download
+
+`GET /shares/:token/files/:fileId/download` streams one stored file as an attachment. Password-protected shares require the receiver bearer token. Range requests receive `416`; full-file transfers use `application/octet-stream`, `nosniff`, and `Cache-Control: no-store`.
+
+A download slot is claimed after share and file checks pass and the private file stream opens, immediately before the server sends response headers. The database atomically increments `downloadsUsed` only when the share is still active, unexpired, and below quota; the last slot also changes status to `EXHAUSTED`. Validation failures and missing files consume no slot. Once headers are sent, an interrupted stream is terminated and its slot is not refunded because transfer initiation has occurred.
 
 ### Phase 1 endpoints
 

@@ -9,6 +9,7 @@ import { createShareSchema } from "./share.schemas";
 import { ShareService } from "./share.service";
 import { ReceiverService } from "./receiver.service";
 import { shareTokenSchema, unlockSchema } from "./receiver.schemas";
+import { DownloadService } from "./download.service";
 
 const idSchema = z.string().uuid();
 const rateLimitHandler = (_req: unknown, res: { setHeader: (name: string, value: string) => void; status: (code: number) => { json: (body: unknown) => void } }) => {
@@ -16,13 +17,18 @@ const rateLimitHandler = (_req: unknown, res: { setHeader: (name: string, value:
   res.status(429).json({ error: { status: 429, message: "Too many requests" } });
 };
 
-export const createShareRouter = (service: ShareService, receiverService: ReceiverService = new ReceiverService(prisma)): Router => {
+export const createShareRouter = (
+  service: ShareService,
+  receiverService: ReceiverService = new ReceiverService(prisma),
+  downloadService: DownloadService = new DownloadService(prisma, new LocalFileStorage(env.STORAGE_DIR), receiverService),
+): Router => {
   const router = Router();
   const createLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: "draft-8", legacyHeaders: false, handler: rateLimitHandler });
   const uploadLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 120, standardHeaders: "draft-8", legacyHeaders: false, handler: rateLimitHandler });
   const completeLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: "draft-8", legacyHeaders: false, handler: rateLimitHandler });
   const metadataLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 120, standardHeaders: "draft-8", legacyHeaders: false, handler: rateLimitHandler });
   const unlockLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 5, standardHeaders: "draft-8", legacyHeaders: false, handler: rateLimitHandler });
+  const downloadLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 120, standardHeaders: "draft-8", legacyHeaders: false, handler: rateLimitHandler });
 
   router.post("/shares", createLimiter, async (req, res, next) => {
     const parsed = createShareSchema.safeParse(req.body);
@@ -73,8 +79,27 @@ export const createShareRouter = (service: ShareService, receiverService: Receiv
     } catch (error: unknown) { next(error); }
   });
 
+  router.get("/shares/:token/files/:fileId/download", downloadLimiter, async (req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    res.set("X-Content-Type-Options", "nosniff");
+    res.set("Accept-Ranges", "none");
+    const parsedToken = shareTokenSchema.safeParse(req.params.token);
+    const parsedFileId = idSchema.safeParse(req.params.fileId);
+    if (!parsedToken.success) return next(new HttpError(404, "Share not found"));
+    if (!parsedFileId.success) return next(new HttpError(400, "File ID must be a UUID"));
+    if (req.get("range")) return next(new HttpError(416, "Range requests are not supported"));
+    try {
+      await downloadService.download(parsedToken.data, parsedFileId.data, req.get("authorization"), req, res);
+    } catch (error: unknown) { next(error); }
+  });
+
   return router;
 };
 
 const storage = new LocalFileStorage(env.STORAGE_DIR);
-export const sharesRouter = createShareRouter(new ShareService(prisma, storage));
+const receiverService = new ReceiverService(prisma);
+export const sharesRouter = createShareRouter(
+  new ShareService(prisma, storage),
+  receiverService,
+  new DownloadService(prisma, storage, receiverService),
+);

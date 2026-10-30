@@ -1,13 +1,15 @@
-import { createWriteStream } from "node:fs";
+import { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, rename, rm } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { randomBytes } from "node:crypto";
 import { pipeline } from "node:stream/promises";
+import { once } from "node:events";
 import type { Readable, Transform } from "node:stream";
 
 export interface FileStorage {
   writeTemporary(storageKey: string, source: Readable, transform?: Transform): Promise<{ temporaryPath: string }>;
   finalize(storageKey: string, temporaryPath: string): Promise<void>;
+  openRead(storageKey: string): Promise<Readable>;
   removeTemporary(temporaryPath: string): Promise<void>;
   remove(storageKey: string): Promise<void>;
 }
@@ -51,6 +53,18 @@ export class LocalFileStorage implements FileStorage {
       throw new Error("Temporary file is outside the private storage directory");
     }
     await rename(temporaryPath, this.finalPath(storageKey));
+  }
+
+  async openRead(storageKey: string): Promise<Readable> {
+    const source = createReadStream(this.finalPath(storageKey));
+    try {
+      // Wait for open so missing or unreadable files fail before a download slot is claimed.
+      await once(source, "open");
+      return source;
+    } catch {
+      source.destroy();
+      throw new Error("Stored file is unavailable");
+    }
   }
 
   async removeTemporary(temporaryPath: string): Promise<void> {
