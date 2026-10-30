@@ -1,6 +1,6 @@
 # Ephemeral Vault API
 
-Backend for Ephemeral Vault, a temporary file-sharing service. Phase 2 implements pending share creation, authenticated streamed file uploads to private local storage, and share activation. Receiver unlock and downloads are not part of this phase.
+Backend for Ephemeral Vault, a temporary file-sharing service. The backend supports share creation, authenticated streamed uploads to private local storage, activation, and recipient metadata access with password unlock. Downloads and cleanup remain future phases.
 
 ## Technologies
 
@@ -21,7 +21,7 @@ npm run dev
 
 Configure `DATABASE_URL`, `FRONTEND_ORIGIN`, and `STORAGE_DIR` in `.env` if needed. `.env` and the private `.vault-storage/` directory are ignored by Git. Do not commit credentials or uploaded files. Run `npm run build` then `npm start` for a production build.
 
-## Phase 2 API
+## API
 
 All endpoints use `/api/v1`.
 
@@ -50,6 +50,12 @@ The `201` response contains the share ID, one-time `managementToken`, and a one-
 
 Share creation is limited to 10 requests per IP per 15 minutes, uploads to 120, and completion attempts to 20. These limits use the process-local memory store and reset when the server restarts.
 
+### Recipient metadata and password unlock
+
+`GET /shares/:token` accepts the raw 43-character share token in the URL. For an active unprotected share it returns expiry and file name, size, and MIME type metadata. A protected share returns only `{ "passwordRequired": true }` until the recipient unlocks it. An authorized request must include `Authorization: Bearer <accessToken>`.
+
+`POST /shares/:token/unlock` accepts `{ "password": "..." }`. A correct password returns a one-time receiver access token. Only its SHA-256 hash is stored. The grant is associated with that share and expires within 15 minutes, capped by the share's remaining lifetime. Unlock attempts are limited to 5 per IP per 15 minutes. Recipient responses use `Cache-Control: no-store`.
+
 ### Phase 1 endpoints
 
 - `GET /api/v1/health` returns service status and an ISO timestamp without requiring PostgreSQL.
@@ -57,7 +63,7 @@ Share creation is limited to 10 requests per IP per 15 minutes, uploads to 120, 
 
 ## Database migrations
 
-For local development, run `docker compose up -d postgres`, then `npm run db:generate` and `npm run db:migrate`. The existing Phase 1 schema is preserved and the Phase 2 migration adds pending credentials, multiple files per share, upload state, and activation expiry fields. Use `npx prisma migrate deploy` to apply committed migrations in deployment environments.
+For local development, run `docker compose up -d postgres`, then `npm run db:generate` and `npm run db:migrate`. The migrations preserve the earlier schema, add pending upload and activation fields, and add the receiver access grant table. Use `npx prisma migrate deploy` to apply committed migrations in deployment environments.
 
 ## Checks
 

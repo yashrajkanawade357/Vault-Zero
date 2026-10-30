@@ -1,14 +1,13 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { Transform } from "node:stream";
 import argon2 from "argon2";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import type { Readable } from "node:stream";
 import { HttpError } from "../../middleware/errorHandler";
+import { generateSecretToken, hashSecretToken } from "../../lib/secretTokens";
 import type { CreateShareInput } from "./share.schemas";
 import type { FileStorage } from "./storage/fileStorage";
 
-const token = (): string => randomBytes(32).toString("base64url");
-const hashToken = (value: string): string => createHash("sha256").update(value, "utf8").digest("hex");
 const bearerToken = (value: string | undefined): string => {
   const match = value?.match(/^Bearer ([A-Za-z0-9_-]{43})$/);
   if (!match) throw new HttpError(401, "A valid bearer token is required");
@@ -19,12 +18,12 @@ export class ShareService {
   constructor(private readonly db: PrismaClient, private readonly storage: FileStorage) {}
 
   async create(input: CreateShareInput) {
-    const managementToken = token();
-    const uploadTokens = input.files.map(() => token());
+    const managementToken = generateSecretToken();
+    const uploadTokens = input.files.map(() => generateSecretToken());
     const passwordHash = input.password ? await argon2.hash(input.password, { type: argon2.argon2id }) : null;
     const share = await this.db.share.create({
       data: {
-        managementTokenHash: hashToken(managementToken),
+        managementTokenHash: hashSecretToken(managementToken),
         passwordHash,
         maxDownloads: input.maxDownloads,
         expiryMinutes: input.expiryMinutes,
@@ -35,7 +34,7 @@ export class ShareService {
             mimeType: file.mimeType ?? null,
             sizeBytes: BigInt(file.sizeBytes),
             storageKey: randomUUID(),
-            uploadTokenHash: hashToken(uploadTokens[index]),
+            uploadTokenHash: hashSecretToken(uploadTokens[index]),
             status: "PENDING_UPLOAD",
           })),
         },
@@ -60,7 +59,7 @@ export class ShareService {
   async upload(shareId: string, fileId: string, authorization: string | undefined, source: Readable, contentLength?: string) {
     const rawToken = bearerToken(authorization);
     const file = await this.db.sharedFile.findFirst({ where: { id: fileId, shareId }, include: { share: true } });
-    if (!file || file.share.status !== "PENDING_UPLOAD" || file.status !== "PENDING_UPLOAD" || file.uploadTokenHash !== hashToken(rawToken)) {
+    if (!file || file.share.status !== "PENDING_UPLOAD" || file.status !== "PENDING_UPLOAD" || file.uploadTokenHash !== hashSecretToken(rawToken)) {
       throw new HttpError(404, "Upload is unavailable");
     }
 
@@ -70,7 +69,7 @@ export class ShareService {
     }
 
     const claimed = await this.db.sharedFile.updateMany({
-      where: { id: fileId, shareId, status: "PENDING_UPLOAD", uploadTokenHash: hashToken(rawToken) },
+      where: { id: fileId, shareId, status: "PENDING_UPLOAD", uploadTokenHash: hashSecretToken(rawToken) },
       data: { status: "UPLOADING" },
     });
     if (claimed.count !== 1) throw new HttpError(409, "Upload token has already been used");
@@ -115,19 +114,19 @@ export class ShareService {
     const now = new Date();
     const result = await this.db.$transaction(async (transaction: Prisma.TransactionClient) => {
       const share = await transaction.share.findFirst({ where: { id: shareId }, include: { sharedFiles: true } });
-      if (!share || share.status !== "PENDING_UPLOAD" || share.managementTokenHash !== hashToken(rawToken)) {
+      if (!share || share.status !== "PENDING_UPLOAD" || share.managementTokenHash !== hashSecretToken(rawToken)) {
         throw new HttpError(404, "Share cannot be completed");
       }
       if (share.sharedFiles.length === 0 || share.sharedFiles.some((file) => file.status !== "STORED")) {
         throw new HttpError(409, "Every file must finish uploading before activation");
       }
 
-      const shareToken = token();
+      const shareToken = generateSecretToken();
       const updated = await transaction.share.updateMany({
-        where: { id: shareId, status: "PENDING_UPLOAD", managementTokenHash: hashToken(rawToken) },
+        where: { id: shareId, status: "PENDING_UPLOAD", managementTokenHash: hashSecretToken(rawToken) },
         data: {
           status: "ACTIVE",
-          tokenHash: hashToken(shareToken),
+          tokenHash: hashSecretToken(shareToken),
           managementTokenHash: null,
           activatedAt: now,
           expiresAt: new Date(now.getTime() + share.expiryMinutes * 60_000),

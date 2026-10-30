@@ -11,6 +11,10 @@ export const createApp = (shareRoutes: Router = sharesRouter) => {
   const app = express();
   app.use(helmet());
   app.use(cors({ origin: env.FRONTEND_ORIGIN }));
+  app.use((req, res, next) => {
+    if (req.path === "/api/v1/shares" || req.path.startsWith("/api/v1/shares/")) res.setHeader("Cache-Control", "no-store");
+    next();
+  });
   app.use(express.json({ limit: "1mb" }));
   app.use("/api/v1", healthRouter);
   app.use("/api/v1", shareRoutes);

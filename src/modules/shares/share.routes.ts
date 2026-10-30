@@ -7,17 +7,22 @@ import { HttpError } from "../../middleware/errorHandler";
 import { LocalFileStorage } from "./storage/fileStorage";
 import { createShareSchema } from "./share.schemas";
 import { ShareService } from "./share.service";
+import { ReceiverService } from "./receiver.service";
+import { shareTokenSchema, unlockSchema } from "./receiver.schemas";
 
 const idSchema = z.string().uuid();
-const rateLimitHandler = (_req: unknown, res: { status: (code: number) => { json: (body: unknown) => void } }) => {
+const rateLimitHandler = (_req: unknown, res: { setHeader: (name: string, value: string) => void; status: (code: number) => { json: (body: unknown) => void } }) => {
+  res.setHeader("Cache-Control", "no-store");
   res.status(429).json({ error: { status: 429, message: "Too many requests" } });
 };
 
-export const createShareRouter = (service: ShareService): Router => {
+export const createShareRouter = (service: ShareService, receiverService: ReceiverService = new ReceiverService(prisma)): Router => {
   const router = Router();
   const createLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: "draft-8", legacyHeaders: false, handler: rateLimitHandler });
   const uploadLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 120, standardHeaders: "draft-8", legacyHeaders: false, handler: rateLimitHandler });
   const completeLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: "draft-8", legacyHeaders: false, handler: rateLimitHandler });
+  const metadataLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 120, standardHeaders: "draft-8", legacyHeaders: false, handler: rateLimitHandler });
+  const unlockLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 5, standardHeaders: "draft-8", legacyHeaders: false, handler: rateLimitHandler });
 
   router.post("/shares", createLimiter, async (req, res, next) => {
     const parsed = createShareSchema.safeParse(req.body);
@@ -45,6 +50,26 @@ export const createShareRouter = (service: ShareService): Router => {
     if (!shareId.success) return next(new HttpError(400, "Share ID must be a UUID"));
     try {
       res.status(200).json(await service.complete(shareId.data, req.get("authorization")));
+    } catch (error: unknown) { next(error); }
+  });
+
+  router.get("/shares/:token", metadataLimiter, async (req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    const parsedToken = shareTokenSchema.safeParse(req.params.token);
+    if (!parsedToken.success) return next(new HttpError(404, "Share not found"));
+    try {
+      res.status(200).json(await receiverService.getMetadata(parsedToken.data, req.get("authorization")));
+    } catch (error: unknown) { next(error); }
+  });
+
+  router.post("/shares/:token/unlock", unlockLimiter, async (req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    const parsedToken = shareTokenSchema.safeParse(req.params.token);
+    const parsedBody = unlockSchema.safeParse(req.body);
+    if (!parsedToken.success) return next(new HttpError(404, "Share not found"));
+    if (!parsedBody.success) return next(new HttpError(400, "A valid password is required"));
+    try {
+      res.status(200).json(await receiverService.unlock(parsedToken.data, parsedBody.data.password));
     } catch (error: unknown) { next(error); }
   });
 

@@ -27,19 +27,20 @@ enum FileStatus {
 }
 
 model Share {
-  id                  String       @id @default(uuid()) @db.Uuid
-  tokenHash           String?      @unique
-  managementTokenHash String?      @unique
+  id                  String                @id @default(uuid()) @db.Uuid
+  tokenHash           String?               @unique
+  managementTokenHash String?               @unique
   passwordHash        String?
   maxDownloads        Int
-  downloadsUsed       Int          @default(0)
+  downloadsUsed       Int                   @default(0)
   expiryMinutes       Int
   expiresAt           DateTime?
-  status              ShareStatus  @default(PENDING_UPLOAD)
-  createdAt           DateTime     @default(now())
+  status              ShareStatus           @default(PENDING_UPLOAD)
+  createdAt           DateTime              @default(now())
   activatedAt         DateTime?
   deletedAt           DateTime?
   sharedFiles         SharedFile[]
+  receiverGrants      ReceiverAccessGrant[]
 
   @@index([status, expiresAt])
   @@index([createdAt])
@@ -61,4 +62,16 @@ model SharedFile {
 
   @@index([shareId, status])
   @@index([status, createdAt])
+}
+
+model ReceiverAccessGrant {
+  id        String   @id @default(uuid()) @db.Uuid
+  tokenHash String   @unique
+  shareId   String   @db.Uuid
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  share     Share    @relation(fields: [shareId], references: [id], onDelete: Cascade)
+
+  @@index([shareId, expiresAt])
+  @@index([expiresAt])
 }
