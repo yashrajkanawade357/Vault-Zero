@@ -34,7 +34,7 @@ export function Gone({ afterLastDownload = false }: { afterLastDownload?: boolea
         </p>
       </div>
       <Link
-        to="/"
+        to="/send"
         className={`inline-flex h-12 items-center rounded-md border-2 border-black px-5 text-sm font-bold transition-shadow hover:shadow-[2px_2px_0px_#000] ${fill.yellow}`}
       >
         Send your own files

@@ -1,6 +1,6 @@
 # Vault-Zero web
 
-React 19 + Vite + TypeScript frontend for Vault-Zero: the sender upload portal (`/`) and the receiver vault (`/vault/:shareToken`).
+React 19 + Vite + TypeScript frontend for Vault-Zero: the landing page (`/`), the sender upload portal (`/send`) and the receiver vault (`/vault/:shareToken`).
 
 Tailwind CSS v4, TanStack Query, React Router 7, Motion and Lucide icons.
 
@@ -35,6 +35,7 @@ Errors are read from `{ error: { status, code?, message } }`. `src/lib/errors.ts
 src/
   lib/            api client, mock API, types, limits, formatting, error messages
   components/     nb recipes, Button, Segmented, PasswordInput, ToggleSwitch, ProgressBar, Alert
+  features/landing LandingPage: hero, how it works, rules, zero-trust promises, call to action
   features/upload Dropzone, FileList, UploadProgress, ShareLink, UploadPage
   features/vault  LockScreen, UnlockedView, CountdownRing, Gone, VaultPage
 ```

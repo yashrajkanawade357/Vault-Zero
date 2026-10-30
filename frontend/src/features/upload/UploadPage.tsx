@@ -122,7 +122,11 @@ export function UploadPage() {
               Zero-trust file drop
             </span>
             <h1 className="font-display text-6xl font-black uppercase leading-[0.9] tracking-tight sm:text-7xl">
-              Send files that <span className="bg-white px-2 [box-decoration-break:clone]">burn after reading.</span>
+              Send files that
+              {/* Own line, so no stray space starts the highlight and it can't cover the line above. */}
+              <span className="mt-3 block w-fit rounded-md border-2 border-black bg-white px-3 pb-1 pt-2 shadow-[4px_4px_0px_#000]">
+                burn after reading.
+              </span>
             </h1>
             <p className="max-w-[56ch] text-base font-medium">
               Pick how long the link lives and how many times it opens. When either runs out, the files are deleted and the link stops working.
