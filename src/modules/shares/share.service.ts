@@ -7,6 +7,7 @@ import { HttpError } from "../../middleware/errorHandler";
 import { generateSecretToken, hashSecretToken } from "../../lib/secretTokens";
 import type { CreateShareInput } from "./share.schemas";
 import type { FileStorage } from "./storage/fileStorage";
+import { UPLOAD_LEASE_REFRESH_MS } from "./activityLeases";
 
 const bearerToken = (value: string | undefined): string => {
   const match = value?.match(/^Bearer ([A-Za-z0-9_-]{43})$/);
@@ -68,15 +69,33 @@ export class ShareService {
       throw new HttpError(400, "Content-Length does not match the declared file size");
     }
 
-    const claimed = await this.db.sharedFile.updateMany({
-      where: { id: fileId, shareId, status: "PENDING_UPLOAD", uploadTokenHash: hashSecretToken(rawToken) },
-      data: { status: "UPLOADING" },
+    const claimed = await this.db.$transaction(async (transaction: Prisma.TransactionClient) => {
+      const activeShare = await transaction.$queryRaw<Array<{ id: string }>>`
+        SELECT "id" FROM "Share"
+        WHERE "id" = ${shareId}::uuid AND "status" = 'PENDING_UPLOAD'::"ShareStatus"
+        FOR UPDATE
+      `;
+      if (activeShare.length !== 1) return 0;
+      const update = await transaction.sharedFile.updateMany({
+        where: { id: fileId, shareId, status: "PENDING_UPLOAD", uploadTokenHash: hashSecretToken(rawToken) },
+        data: { status: "UPLOADING", updatedAt: new Date() },
+      });
+      return update.count;
     });
-    if (claimed.count !== 1) throw new HttpError(409, "Upload token has already been used");
+    if (claimed !== 1) throw new HttpError(409, "Upload token has already been used");
 
     let temporaryPath: string | undefined;
     let finalized = false;
     let byteCount = 0;
+    const abortController = new AbortController();
+    let heartbeatTask: Promise<void> | undefined;
+    const heartbeatTimer = setInterval(() => {
+      if (heartbeatTask) return;
+      heartbeatTask = this.refreshUploadLease(shareId, fileId).catch(() => {
+        abortController.abort(new HttpError(409, "Upload lease is no longer active"));
+      }).finally(() => { heartbeatTask = undefined; });
+    }, UPLOAD_LEASE_REFRESH_MS);
+    heartbeatTimer.unref();
     const digest = createHash("sha256");
     const meter = new Transform({
       transform(chunk: Buffer, _encoding, callback) {
@@ -91,22 +110,45 @@ export class ShareService {
     });
 
     try {
-      const temporary = await this.storage.writeTemporary(file.storageKey, source, meter);
+      const temporary = await this.storage.writeTemporary(file.storageKey, source, meter, abortController.signal);
       temporaryPath = temporary.temporaryPath;
+      if (abortController.signal.aborted) throw new HttpError(409, "Upload lease is no longer active");
       if (byteCount !== expectedBytes) throw new HttpError(400, "Uploaded file size does not match its declaration");
       await this.storage.finalize(file.storageKey, temporaryPath);
       finalized = true;
-      await this.db.sharedFile.update({
-        where: { id: fileId },
-        data: { status: "STORED", sizeBytes: BigInt(byteCount), sha256: digest.digest("hex") },
+      if (abortController.signal.aborted) throw new HttpError(409, "Upload lease is no longer active");
+      const stored = await this.db.sharedFile.updateMany({
+        where: { id: fileId, shareId, status: "UPLOADING" },
+        data: { status: "STORED", sizeBytes: BigInt(byteCount), sha256: digest.digest("hex"), updatedAt: new Date() },
       });
+      if (stored.count !== 1) throw new HttpError(409, "Upload lease is no longer active");
       return { id: fileId, status: "STORED", sizeBytes: byteCount };
     } catch (error: unknown) {
       if (temporaryPath) await this.storage.removeTemporary(temporaryPath).catch(() => undefined);
       if (finalized) await this.storage.remove(file.storageKey).catch(() => undefined);
-      await this.db.sharedFile.updateMany({ where: { id: fileId, status: "UPLOADING" }, data: { status: "PENDING_UPLOAD" } }).catch(() => undefined);
+      await this.db.sharedFile.updateMany({ where: { id: fileId, shareId, status: "UPLOADING" }, data: { status: "PENDING_UPLOAD", updatedAt: new Date() } }).catch(() => undefined);
       throw error;
+    } finally {
+      clearInterval(heartbeatTimer);
+      if (heartbeatTask) await heartbeatTask;
     }
+  }
+
+  private async refreshUploadLease(shareId: string, fileId: string): Promise<void> {
+    const refreshed = await this.db.$transaction(async (transaction: Prisma.TransactionClient) => {
+      const activeShare = await transaction.$queryRaw<Array<{ id: string }>>`
+        SELECT "id" FROM "Share"
+        WHERE "id" = ${shareId}::uuid AND "status" = 'PENDING_UPLOAD'::"ShareStatus"
+        FOR UPDATE
+      `;
+      if (activeShare.length !== 1) return false;
+      const update = await transaction.sharedFile.updateMany({
+        where: { id: fileId, shareId, status: "UPLOADING" },
+        data: { updatedAt: new Date() },
+      });
+      return update.count === 1;
+    });
+    if (!refreshed) throw new Error("Upload lease expired");
   }
 
   async complete(shareId: string, authorization: string | undefined) {

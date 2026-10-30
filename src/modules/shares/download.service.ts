@@ -1,11 +1,12 @@
 import { pipeline } from "node:stream/promises";
 import type { Request, Response } from "express";
 import type { Readable } from "node:stream";
-import type { PrismaClient } from "@prisma/client";
+import type { Prisma, PrismaClient } from "@prisma/client";
 import { hashSecretToken } from "../../lib/secretTokens";
 import { HttpError } from "../../middleware/errorHandler";
 import { ReceiverService, assertShareAvailable } from "./receiver.service";
 import type { FileStorage } from "./storage/fileStorage";
+import { DOWNLOAD_LEASE_REFRESH_MS, DOWNLOAD_LEASE_TTL_MS } from "./activityLeases";
 
 type DownloadFile = {
   originalName: string;
@@ -47,6 +48,9 @@ export class DownloadService {
     if (!file || file.status !== "STORED") throw new HttpError(404, "File unavailable");
 
     let source: Readable;
+    let leaseId: string | undefined;
+    let refreshTask: Promise<void> | undefined;
+    let refreshTimer: ReturnType<typeof setInterval> | undefined;
     try {
       // Open the trusted database key before claiming quota so missing files do not consume a slot.
       source = await this.storage.openRead(file.storageKey);
@@ -59,26 +63,64 @@ export class DownloadService {
         source.destroy();
         return;
       }
-      if (share.passwordHash && !await this.receiverService.hasValidAccessToken(share.id, authorization)) {
-        throw new HttpError(401, "Receiver authorization required");
-      }
+      // Lock the share while validating authorization, consuming quota, and installing the lease.
+      // Cleanup claims take the same row lock, so it cannot delete the file between these steps.
+      leaseId = await this.db.$transaction(async (transaction: Prisma.TransactionClient) => {
+        const available = await transaction.$queryRaw<Array<{ id: string }>>`
+          SELECT "id" FROM "Share"
+          WHERE "id" = ${share.id}::uuid
+            AND "status" = 'ACTIVE'::"ShareStatus"
+            AND "expiresAt" IS NOT NULL
+            AND "expiresAt" > ${new Date()}
+            AND "downloadsUsed" < "maxDownloads"
+          FOR UPDATE
+        `;
+        if (available.length !== 1) throw new HttpError(410, "Share is no longer available");
+        if (share.passwordHash && !await this.receiverService.hasValidAccessToken(share.id, authorization, transaction)) {
+          throw new HttpError(401, "Receiver authorization required");
+        }
 
-      // One conditional UPDATE serializes concurrent requests and moves the final slot to EXHAUSTED.
-      const claimed = await this.db.$queryRaw<Array<{ id: string }>>`
-        UPDATE "Share"
-        SET "downloadsUsed" = "downloadsUsed" + 1,
-            "status" = CASE
-              WHEN "downloadsUsed" + 1 >= "maxDownloads" THEN 'EXHAUSTED'::"ShareStatus"
-              ELSE 'ACTIVE'::"ShareStatus"
-            END
-        WHERE "id" = ${share.id}::uuid
-          AND "status" = 'ACTIVE'::"ShareStatus"
-          AND "expiresAt" IS NOT NULL
-          AND "expiresAt" > ${new Date()}
-          AND "downloadsUsed" < "maxDownloads"
-        RETURNING "id"
-      `;
-      if (claimed.length !== 1) throw new HttpError(410, "Share is no longer available");
+        // This conditional update remains the authoritative atomic download counter.
+        const counted = await transaction.$queryRaw<Array<{ id: string }>>`
+          UPDATE "Share"
+          SET "downloadsUsed" = "downloadsUsed" + 1,
+              "status" = CASE
+                WHEN "downloadsUsed" + 1 >= "maxDownloads" THEN 'EXHAUSTED'::"ShareStatus"
+                ELSE 'ACTIVE'::"ShareStatus"
+              END
+          WHERE "id" = ${share.id}::uuid
+            AND "status" = 'ACTIVE'::"ShareStatus"
+            AND "expiresAt" IS NOT NULL
+            AND "expiresAt" > ${new Date()}
+            AND "downloadsUsed" < "maxDownloads"
+          RETURNING "id"
+        `;
+        if (counted.length !== 1) throw new HttpError(410, "Share is no longer available");
+
+        const lease = await transaction.downloadLease.create({
+          data: {
+            shareId: share.id,
+            fileId,
+            expiresAt: new Date(Date.now() + DOWNLOAD_LEASE_TTL_MS),
+          },
+          select: { id: true },
+        });
+        return lease.id;
+      });
+
+      refreshTimer = setInterval(() => {
+        if (refreshTask) return;
+        refreshTask = this.db.downloadLease.updateMany({
+          where: { id: leaseId, expiresAt: { gt: new Date() } },
+          data: { expiresAt: new Date(Date.now() + DOWNLOAD_LEASE_TTL_MS) },
+        }).then((result) => {
+          if (result.count !== 1) throw new Error("Download lease expired");
+        }).catch(() => {
+          source.destroy();
+          response.destroy();
+        }).finally(() => { refreshTask = undefined; });
+      }, DOWNLOAD_LEASE_REFRESH_MS);
+      refreshTimer.unref();
 
       response.statusCode = 200;
       response.setHeader("Content-Type", "application/octet-stream");
@@ -97,6 +139,15 @@ export class DownloadService {
         return;
       }
       throw error;
+    } finally {
+      if (refreshTimer) clearInterval(refreshTimer);
+      if (refreshTask) await refreshTask;
+      if (leaseId) {
+        await this.db.downloadLease.deleteMany({ where: { id: leaseId } }).catch(() => {
+          // If release cannot reach PostgreSQL, the lease expires on its own after five minutes.
+          console.error("Download lease release failed");
+        });
+      }
     }
   }
 }

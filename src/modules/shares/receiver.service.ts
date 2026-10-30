@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import argon2 from "argon2";
-import type { PrismaClient } from "@prisma/client";
+import type { Prisma, PrismaClient } from "@prisma/client";
 import { generateSecretToken, hashSecretToken } from "../../lib/secretTokens";
 import { HttpError } from "../../middleware/errorHandler";
 
@@ -66,11 +66,15 @@ export class ReceiverService {
     return metadataFor(share);
   }
 
-  async hasValidAccessToken(shareId: string, authorization?: string): Promise<boolean> {
+  async hasValidAccessToken(
+    shareId: string,
+    authorization?: string,
+    client: Pick<PrismaClient, "receiverAccessGrant"> | Prisma.TransactionClient = this.db,
+  ): Promise<boolean> {
     const bearerMatch = authorization?.match(/^Bearer ([A-Za-z0-9_-]{43})$/);
     if (!bearerMatch) return false;
     const now = new Date();
-    const grant = await this.db.receiverAccessGrant.findFirst({
+    const grant = await client.receiverAccessGrant.findFirst({
       where: {
         tokenHash: hashSecretToken(bearerMatch[1]),
         shareId,

@@ -1,5 +1,4 @@
 import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import type { PrismaClient } from "@prisma/client";
@@ -36,7 +35,7 @@ type DownloadHarnessOptions = {
 };
 
 async function makeHarness(options: DownloadHarnessOptions = {}) {
-  const directory = await mkdtemp(join(tmpdir(), "ephemeral-vault-download-test-"));
+  const directory = await mkdtemp(join(process.cwd(), ".test-storage-download-"));
   storageDirectories.push(directory);
   const storage = new LocalFileStorage(directory);
   const share: Record<string, unknown> = {
@@ -70,15 +69,25 @@ async function makeHarness(options: DownloadHarnessOptions = {}) {
     const sql = strings.join("?");
     expect(sql).toContain('"downloadsUsed" < "maxDownloads"');
     if (share.status !== "ACTIVE" || share.expiresAt instanceof Date && share.expiresAt.getTime() <= Date.now() || Number(share.downloadsUsed) >= Number(share.maxDownloads)) return [];
+    if (sql.includes("SELECT")) return [{ id: shareId }];
     share.downloadsUsed = Number(share.downloadsUsed) + 1;
     if (Number(share.downloadsUsed) >= Number(share.maxDownloads)) share.status = "EXHAUSTED";
     return [{ id: shareId }];
   });
+  const leaseCreate = vi.fn().mockResolvedValue({ id: "c275d25a-0959-4a0b-b971-f836d1fbc492" });
+  const leaseUpdateMany = vi.fn().mockResolvedValue({ count: 1 });
+  const leaseDeleteMany = vi.fn().mockResolvedValue({ count: 1 });
+  const transaction = {
+    $queryRaw: atomicClaim,
+    receiverAccessGrant: { findFirst: grantFindFirst },
+    downloadLease: { create: leaseCreate, updateMany: leaseUpdateMany, deleteMany: leaseDeleteMany },
+  };
   const db = {
     share: { findUnique: shareFindUnique },
     sharedFile: { findFirst: fileFindFirst },
     receiverAccessGrant: { findFirst: grantFindFirst },
-    $queryRaw: atomicClaim,
+    downloadLease: { create: leaseCreate, updateMany: leaseUpdateMany, deleteMany: leaseDeleteMany },
+    $transaction: (callback: (tx: typeof transaction) => unknown) => callback(transaction),
   } as unknown as PrismaClient;
 
   if (options.storeFile !== false) {

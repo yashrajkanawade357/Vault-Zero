@@ -39,29 +39,36 @@ model Share {
   createdAt           DateTime              @default(now())
   activatedAt         DateTime?
   deletedAt           DateTime?
+  cleanupClaimedAt    DateTime?
+  cleanupClaimToken   String?               @db.Uuid
+  cleanupAttempts     Int                   @default(0)
   sharedFiles         SharedFile[]
   receiverGrants      ReceiverAccessGrant[]
+  downloadLeases      DownloadLease[]
 
   @@index([status, expiresAt])
   @@index([createdAt])
+  @@index([status, cleanupClaimedAt])
 }
 
 model SharedFile {
-  id              String     @id @default(uuid()) @db.Uuid
-  shareId         String     @db.Uuid
-  uploadTokenHash String?    @unique
+  id              String          @id @default(uuid()) @db.Uuid
+  shareId         String          @db.Uuid
+  uploadTokenHash String?         @unique
   originalName    String
-  storageKey      String     @unique
+  storageKey      String          @unique
   mimeType        String?
   sizeBytes       BigInt
   sha256          String?
-  status          FileStatus @default(PENDING_UPLOAD)
-  createdAt       DateTime   @default(now())
-  updatedAt       DateTime   @updatedAt
-  share           Share      @relation(fields: [shareId], references: [id], onDelete: Cascade)
+  status          FileStatus      @default(PENDING_UPLOAD)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  share           Share           @relation(fields: [shareId], references: [id], onDelete: Cascade)
+  downloadLeases  DownloadLease[]
 
   @@index([shareId, status])
   @@index([status, createdAt])
+  @@index([status, updatedAt])
 }
 
 model ReceiverAccessGrant {
@@ -73,5 +80,19 @@ model ReceiverAccessGrant {
   share     Share    @relation(fields: [shareId], references: [id], onDelete: Cascade)
 
   @@index([shareId, expiresAt])
+  @@index([expiresAt])
+}
+
+model DownloadLease {
+  id        String     @id @default(uuid()) @db.Uuid
+  shareId   String     @db.Uuid
+  fileId    String     @db.Uuid
+  expiresAt DateTime
+  createdAt DateTime   @default(now())
+  share     Share      @relation(fields: [shareId], references: [id], onDelete: Cascade)
+  file      SharedFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@index([shareId, expiresAt])
+  @@index([fileId, expiresAt])
   @@index([expiresAt])
 }

@@ -1,6 +1,6 @@
 # Ephemeral Vault API
 
-Backend for Ephemeral Vault, a temporary file-sharing service. The backend supports share creation, streamed uploads to private local storage, activation, recipient metadata access with password unlock, and quota-limited file downloads. Cleanup remains a future phase.
+Backend for Ephemeral Vault, a temporary file-sharing service. The backend supports share creation, streamed uploads to private local storage, activation, recipient metadata access with password unlock, quota-limited file downloads, and a dedicated cleanup worker.
 
 ## Technologies
 
@@ -62,6 +62,20 @@ Share creation is limited to 10 requests per IP per 15 minutes, uploads and down
 
 A download slot is claimed after share and file checks pass and the private file stream opens, immediately before the server sends response headers. The database atomically increments `downloadsUsed` only when the share is still active, unexpired, and below quota; the last slot also changes status to `EXHAUSTED`. Validation failures and missing files consume no slot. Once headers are sent, an interrupted stream is terminated and its slot is not refunded because transfer initiation has occurred.
 
+### Expiry and cleanup worker
+
+Run the cleanup worker as a separate process alongside the API:
+
+```powershell
+npm run worker:cleanup
+```
+
+For production, build the project and run `npm run worker:cleanup:prod` as a separate service/process. It runs one cleanup cycle immediately at startup and then uses `CLEANUP_INTERVAL_MS` (default `300000`, five minutes). `PENDING_UPLOAD_TTL_MS` (default `3600000`) controls abandoned pending shares and stale storage artifacts; `CLEANUP_BATCH_SIZE` (default `50`) controls the maximum claimed shares per cycle.
+
+The worker expires active shares, removes expired and exhausted shares, and reclaims abandoned pending uploads and interrupted deletions. Database row locks with `SKIP LOCKED` and expiring claim tokens prevent multiple workers from deleting the same share. Failed deletions stay in `DELETING` and are retried with exponential backoff. Each download holds a database lease while its stream is active; cleanup skips shares with unexpired download leases. Active uploads heartbeat their file record and are excluded from cleanup. Storage removal only accepts opaque storage keys and removes files under the configured private storage root.
+
+Worker logs include cycle counts and error types, without credentials or storage paths. The process handles `SIGINT` and `SIGTERM` by stopping its timer and waiting for the active cycle to finish.
+
 ### Phase 1 endpoints
 
 - `GET /api/v1/health` returns service status and an ISO timestamp without requiring PostgreSQL.
@@ -69,7 +83,7 @@ A download slot is claimed after share and file checks pass and the private file
 
 ## Database migrations
 
-For local development, run `docker compose up -d postgres`, then `npm run db:generate` and `npm run db:migrate`. The migrations preserve the earlier schema, add pending upload and activation fields, and add the receiver access grant table. Use `npx prisma migrate deploy` to apply committed migrations in deployment environments.
+For local development, run `docker compose up -d postgres`, then `npm run db:generate` and `npm run db:migrate`. The migrations preserve the earlier schema, add pending upload and activation fields, receiver access grants, download leases, and cleanup claims. Use `npx prisma migrate deploy` to apply committed migrations in deployment environments.
 
 ## Checks
 

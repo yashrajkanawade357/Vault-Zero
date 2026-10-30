@@ -6,6 +6,9 @@ const schema = z.object({
   FRONTEND_ORIGIN: z.string().url().default("http://localhost:5173"),
   DATABASE_URL: z.string().min(1).default("postgresql://vault_user:change_me@localhost:5432/ephemeral_vault?schema=public"),
   STORAGE_DIR: z.string().min(1).default(".vault-storage"),
+  CLEANUP_INTERVAL_MS: z.coerce.number().int().min(1000).default(300000),
+  PENDING_UPLOAD_TTL_MS: z.coerce.number().int().min(1000).default(3600000),
+  CLEANUP_BATCH_SIZE: z.coerce.number().int().min(1).max(500).default(50),
 });
 const result = schema.safeParse(process.env);
 if (!result.success) {

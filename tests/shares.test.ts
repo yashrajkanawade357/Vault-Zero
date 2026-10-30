@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import argon2 from "argon2";
@@ -19,7 +18,7 @@ const storageKey = "c175d25a-0959-4a0b-b971-f836d1fbc492";
 const uploadToken = "u".repeat(43);
 
 async function makeStorage(): Promise<LocalFileStorage> {
-  const directory = await mkdtemp(join(tmpdir(), "ephemeral-vault-test-"));
+  const directory = await mkdtemp(join(process.cwd(), ".test-storage-share-"));
   temporaryDirectories.push(directory);
   return new LocalFileStorage(directory);
 }
@@ -75,10 +74,16 @@ describe("streamed uploads", () => {
   it("streams to a temporary file, finalizes atomically, hashes bytes, and prevents replay", async () => {
     const body = Buffer.from("sensitive payload");
     const file = { id: fileId, shareId, storageKey, uploadTokenHash: hash(uploadToken), status: "PENDING_UPLOAD", sizeBytes: BigInt(body.length), share: { status: "PENDING_UPLOAD" } };
-    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
-    const update = vi.fn().mockResolvedValue({});
+    const updateMany = vi.fn().mockImplementation(async ({ data }: { data: { status: string } }) => {
+      if (data.status === "UPLOADING" && file.status === "PENDING_UPLOAD") { file.status = "UPLOADING"; return { count: 1 }; }
+      if (data.status === "STORED" && file.status === "UPLOADING") { file.status = "STORED"; return { count: 1 }; }
+      if (data.status === "PENDING_UPLOAD" && file.status === "UPLOADING") { file.status = "PENDING_UPLOAD"; return { count: 1 }; }
+      return { count: 0 };
+    });
+    const tx = { $queryRaw: vi.fn().mockResolvedValue([{ id: shareId }]), sharedFile: { updateMany } };
     const db = {
-      sharedFile: { findFirst: vi.fn().mockResolvedValue(file), updateMany, update },
+      sharedFile: { findFirst: vi.fn().mockResolvedValue(file), updateMany },
+      $transaction: (callback: (transaction: typeof tx) => unknown) => callback(tx),
     } as unknown as PrismaClient;
     const storage = await makeStorage();
     const service = new ShareService(db, storage);
@@ -86,22 +91,28 @@ describe("streamed uploads", () => {
     const result = await service.upload(shareId, fileId, `Bearer ${uploadToken}`, Readable.from([body]), String(body.length));
     expect(result).toEqual({ id: fileId, status: "STORED", sizeBytes: body.length });
     expect(await readFile(join((storage as unknown as { root: string }).root, storageKey))).toEqual(body);
-    expect(update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: "STORED", sha256: hash(body.toString()) }) }));
+    expect(updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: "STORED", sha256: hash(body.toString()) }) }));
 
-    updateMany.mockResolvedValueOnce({ count: 0 });
     await expect(service.upload(shareId, fileId, `Bearer ${uploadToken}`, Readable.from([body]), String(body.length)))
-      .rejects.toMatchObject({ statusCode: 409 });
+      .rejects.toMatchObject({ statusCode: 404 });
   });
 
   it("rejects actual size mismatches and returns the file to a retryable pending state", async () => {
     const file = { id: fileId, shareId, storageKey, uploadTokenHash: hash(uploadToken), status: "PENDING_UPLOAD", sizeBytes: 20n, share: { status: "PENDING_UPLOAD" } };
-    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
-    const db = { sharedFile: { findFirst: vi.fn().mockResolvedValue(file), updateMany, update: vi.fn() } } as unknown as PrismaClient;
+    const updateMany = vi.fn().mockImplementation(async ({ data }: { data: { status: string } }) => {
+      if (data.status === "UPLOADING" && file.status === "PENDING_UPLOAD") { file.status = "UPLOADING"; return { count: 1 }; }
+      if (data.status === "PENDING_UPLOAD" && file.status === "UPLOADING") { file.status = "PENDING_UPLOAD"; return { count: 1 }; }
+      return { count: 0 };
+    });
+    const tx = { $queryRaw: vi.fn().mockResolvedValue([{ id: shareId }]), sharedFile: { updateMany } };
+    const db = { sharedFile: { findFirst: vi.fn().mockResolvedValue(file), updateMany }, $transaction: (callback: (transaction: typeof tx) => unknown) => callback(tx) } as unknown as PrismaClient;
     const service = new ShareService(db, await makeStorage());
 
     await expect(service.upload(shareId, fileId, `Bearer ${uploadToken}`, Readable.from([Buffer.from("short")]), "20"))
       .rejects.toMatchObject({ statusCode: 400 });
-    expect(updateMany).toHaveBeenLastCalledWith(expect.objectContaining({ data: { status: "PENDING_UPLOAD" } }));
+    expect(updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ status: "PENDING_UPLOAD" }),
+    }));
   });
 });
 
