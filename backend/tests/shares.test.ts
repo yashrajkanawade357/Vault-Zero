@@ -58,12 +58,13 @@ describe("share creation", () => {
     const passwordHash = saved.passwordHash as string;
     const savedFile = saved.sharedFiles.create[0] as { uploadTokenHash: string; sizeBytes: bigint };
 
+    const uploadToken = "uploadToken" in response.files[0] ? response.files[0].uploadToken : "";
     expect(response.managementToken).toHaveLength(43);
-    expect(response.files[0].uploadToken).toHaveLength(43);
+    expect(uploadToken).toHaveLength(43);
     expect(saved.managementTokenHash).toBe(hash(response.managementToken));
     expect(saved.managementTokenHash).not.toBe(response.managementToken);
-    expect(savedFile.uploadTokenHash).toBe(hash(response.files[0].uploadToken));
-    expect(savedFile.uploadTokenHash).not.toBe(response.files[0].uploadToken);
+    expect(savedFile.uploadTokenHash).toBe(hash(uploadToken));
+    expect(savedFile.uploadTokenHash).not.toBe(uploadToken);
     expect(await argon2.verify(passwordHash, "correct horse battery staple")).toBe(true);
     expect(passwordHash).not.toContain("correct horse battery staple");
     expect(response).not.toHaveProperty("shareToken");

@@ -1,10 +1,9 @@
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
-import { env } from "../../config/env";
 import { prisma } from "../../lib/prisma";
 import { HttpError } from "../../middleware/errorHandler";
-import { LocalFileStorage } from "./storage/fileStorage";
+import { direct, storage } from "./storage";
 import { createShareSchema } from "./share.schemas";
 import { ShareService } from "./share.service";
 import { ReceiverService } from "./receiver.service";
@@ -20,7 +19,7 @@ const rateLimitHandler = (_req: unknown, res: { setHeader: (name: string, value:
 export const createShareRouter = (
   service: ShareService,
   receiverService: ReceiverService = new ReceiverService(prisma),
-  downloadService: DownloadService = new DownloadService(prisma, new LocalFileStorage(env.STORAGE_DIR), receiverService),
+  downloadService: DownloadService = new DownloadService(prisma, storage, receiverService, direct),
 ): Router => {
   const router = Router();
   const createLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: "draft-8", legacyHeaders: false, handler: rateLimitHandler });
@@ -96,10 +95,9 @@ export const createShareRouter = (
   return router;
 };
 
-const storage = new LocalFileStorage(env.STORAGE_DIR);
 const receiverService = new ReceiverService(prisma);
 export const sharesRouter = createShareRouter(
-  new ShareService(prisma, storage),
+  new ShareService(prisma, storage, direct),
   receiverService,
-  new DownloadService(prisma, storage, receiverService),
+  new DownloadService(prisma, storage, receiverService, direct),
 );

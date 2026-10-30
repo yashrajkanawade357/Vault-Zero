@@ -23,6 +23,7 @@ services:
       NODE_ENV: production
       PORT: "3000"
       DATABASE_URL: postgresql://vault_user:${POSTGRES_PASSWORD}@postgres:5432/ephemeral_vault?schema=public
+      DIRECT_URL: postgresql://vault_user:${POSTGRES_PASSWORD}@postgres:5432/ephemeral_vault?schema=public
       FRONTEND_ORIGIN: ${PUBLIC_URL:-http://localhost}
       STORAGE_DIR: /data/storage
       # One proxy hop (nginx in the web container) sits in front of the API.
