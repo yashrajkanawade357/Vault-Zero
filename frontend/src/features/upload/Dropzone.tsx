@@ -2,7 +2,7 @@ import { UploadCloud } from "lucide-react";
 import { motion } from "motion/react";
 import { useRef, useState, type DragEvent, type KeyboardEvent } from "react";
 import { formatBytes } from "../../lib/format";
-import { MAX_FILES, MAX_TOTAL_BYTES } from "../../lib/limits";
+import { MAX_FILE_BYTES, MAX_FILES, MAX_TOTAL_BYTES } from "../../lib/limits";
 
 export function Dropzone({ onFiles, compact }: { onFiles: (files: File[]) => void; compact: boolean }) {
   const input = useRef<HTMLInputElement>(null);
@@ -58,7 +58,7 @@ export function Dropzone({ onFiles, compact }: { onFiles: (files: File[]) => voi
             {over ? "Drop it!" : compact ? "Add more files" : "Drop files here"}
           </span>
           <span className="text-sm font-medium">
-            {compact ? `Up to ${MAX_FILES} files, ${formatBytes(MAX_TOTAL_BYTES)} total` : `or click to browse · up to ${MAX_FILES} files, ${formatBytes(MAX_TOTAL_BYTES)} total`}
+            {compact ? `Up to ${MAX_FILES} files, ${formatBytes(MAX_FILE_BYTES)} each, ${formatBytes(MAX_TOTAL_BYTES)} total` : `or click to browse · up to ${MAX_FILES} files, ${formatBytes(MAX_FILE_BYTES)} each, ${formatBytes(MAX_TOTAL_BYTES)} total`}
           </span>
         </div>
       </div>

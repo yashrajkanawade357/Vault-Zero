@@ -1,6 +1,6 @@
 # Vault-Zero
 
-AWS Team 2 Project. Send files through a password-protected, self-destructing link. Every vault has an expiry time and a download limit, and nothing is kept after either runs out.
+AWS Team 2 Project, hosted on Vercel and Supabase. Send files through a password-protected, self-destructing link. Every vault has an expiry time and a download limit, and nothing is kept after either runs out.
 
 ## Parts
 
@@ -39,7 +39,8 @@ npm run dev:real
 
 ## Deploy
 
-`docker compose up -d --build` at the repo root runs the full stack (nginx + frontend, API, cleanup worker, Postgres). See [DEPLOY.md](DEPLOY.md) for the EC2 steps and HTTPS.
+- **Vercel + Supabase (free):** frontend and API on Vercel, database and files on Supabase. Step by step in [DEPLOY.md](DEPLOY.md).
+- **Docker:** `docker compose up -d --build` at the repo root runs the full stack on one server. Also in [DEPLOY.md](DEPLOY.md).
 
 ## Team workflow
 
@@ -50,6 +51,7 @@ npm run dev:real
 ## Status
 
 - Upload, share link, password unlock, per-file downloads with the download limit, and the gone page all work end to end against the real backend.
-- Still to do: move file storage from the Docker volume to S3 presigned URLs, and put HTTPS in front of the deploy.
+- Files are stored on Supabase Storage when deployed on Vercel (signed upload and download links), or on disk when run with Docker.
+- Files can be up to 50 MB each, 100 MB per vault (Supabase free plan limit).
 
 Deadline: 2 Nov 2026.

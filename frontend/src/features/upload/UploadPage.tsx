@@ -9,7 +9,7 @@ import { ToggleSwitch } from "../../components/ToggleSwitch";
 import { api } from "../../lib/api";
 import { ApiError, messageFor } from "../../lib/errors";
 import { formatBytes, plural } from "../../lib/format";
-import { DOWNLOAD_OPTIONS, EXPIRY_OPTIONS, MAX_FILES, MAX_PASSWORD_LENGTH, MAX_TOTAL_BYTES, type ExpiryMinutes, type MaxDownloads } from "../../lib/limits";
+import { DOWNLOAD_OPTIONS, EXPIRY_OPTIONS, MAX_FILE_BYTES, MAX_FILES, MAX_PASSWORD_LENGTH, MAX_TOTAL_BYTES, type ExpiryMinutes, type MaxDownloads } from "../../lib/limits";
 import { useNow } from "../../lib/useNow";
 import { Dropzone } from "./Dropzone";
 import { FileList, fileKey } from "./FileList";
@@ -39,14 +39,19 @@ export function UploadPage() {
 
   const addFiles = (incoming: File[]) => {
     setError(null);
+    const tooBig = incoming.filter((f) => f.size > MAX_FILE_BYTES);
+    const accepted = incoming.filter((f) => f.size <= MAX_FILE_BYTES);
+    const sizeNote = tooBig.length
+      ? `${tooBig.length === 1 ? tooBig[0].name : plural(tooBig.length, "file")} ${tooBig.length === 1 ? "is" : "are"} over ${formatBytes(MAX_FILE_BYTES)}, the limit for one file, so ${tooBig.length === 1 ? "it was" : "they were"} left out.`
+      : null;
     setFiles((current) => {
       const seen = new Set(current.map(fileKey));
-      const merged = [...current, ...incoming.filter((f) => !seen.has(fileKey(f)))];
+      const merged = [...current, ...accepted.filter((f) => !seen.has(fileKey(f)))];
       if (merged.length > MAX_FILES) {
         setNotice(`Only ${MAX_FILES} files fit in one vault. The extra ${plural(merged.length - MAX_FILES, "file")} were left out.`);
         return merged.slice(0, MAX_FILES);
       }
-      setNotice(null);
+      setNotice(sizeNote);
       return merged;
     });
   };
