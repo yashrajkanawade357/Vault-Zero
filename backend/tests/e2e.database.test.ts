@@ -135,6 +135,7 @@ databaseIntegration("database and filesystem end-to-end workflow", () => {
         .set("Authorization", `Bearer ${accessToken}`);
       expect(metadata.status).toBe(200);
       expect(metadata.body.files).toEqual([{
+        id: file.id,
         originalName: "evidence.bin",
         sizeBytes: contents.length,
         mimeType: "application/octet-stream",
