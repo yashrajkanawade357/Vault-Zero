@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import { createApp } from "../src/app";
+import { HttpError } from "../src/middleware/errorHandler";
 import { createShareRouter } from "../src/modules/shares/share.routes";
 import type { ShareService } from "../src/modules/shares/share.service";
 
@@ -44,6 +45,19 @@ describe("share API routes", () => {
       .send(bytes);
     expect(accepted.status).toBe(200);
     expect(upload).toHaveBeenCalledWith(shareId, fileId, `Bearer ${"u".repeat(43)}`, expect.anything(), "3");
+  });
+
+  it("returns the upload error response when credentials are rejected before consuming the body", async () => {
+    const service = { upload: vi.fn().mockRejectedValue(new HttpError(404, "Upload is unavailable")) } as unknown as ShareService;
+    const app = createApp(createShareRouter(service));
+    const response = await request(app)
+      .put(`/api/v1/shares/${shareId}/files/${fileId}`)
+      .set("Content-Type", "application/octet-stream")
+      .set("Authorization", `Bearer ${"x".repeat(43)}`)
+      .send(Buffer.alloc(4096, 7));
+
+    expect(response.status).toBe(404);
+    expect(response.body.error.message).toBe("Upload is unavailable");
   });
 
   it("passes management authorization through the completion route", async () => {
