@@ -1,6 +1,6 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { Readable } from "node:stream";
+import { PassThrough, Readable } from "node:stream";
 import type { PrismaClient } from "@prisma/client";
 import request from "supertest";
 import type { Response as SupertestResponse } from "supertest";
@@ -240,5 +240,67 @@ describe("secure file downloads", () => {
     expect(response.status).toBe(416);
     expect(harness.atomicClaim).not.toHaveBeenCalled();
     expect(harness.share.downloadsUsed).toBe(0);
+  });
+});
+
+describe("download lease lifecycle", () => {
+  it("creates a lease before streaming, refreshes it during transfer, and releases it afterward", async () => {
+    vi.useFakeTimers();
+    const source = new PassThrough();
+    const response = new PassThrough() as PassThrough & {
+      statusCode: number;
+      headersSent: boolean;
+      setHeader: (name: string, value: string) => void;
+      flushHeaders: () => void;
+    };
+    response.statusCode = 200;
+    response.headersSent = false;
+    response.on("data", () => undefined);
+    response.setHeader = () => undefined;
+    response.flushHeaders = () => { response.headersSent = true; };
+
+    let signalLeaseCreated: (() => void) | undefined;
+    const leaseCreated = new Promise<void>((resolve) => { signalLeaseCreated = resolve; });
+    const createLease = vi.fn().mockImplementation(async () => {
+      signalLeaseCreated?.();
+      return { id: "c275d25a-0959-4a0b-b971-f836d1fbc492" };
+    });
+    const refreshLease = vi.fn().mockResolvedValue({ count: 1 });
+    const releaseLease = vi.fn().mockResolvedValue({ count: 1 });
+    const tx = { $queryRaw: vi.fn().mockResolvedValue([{ id: shareId }]), downloadLease: { create: createLease } };
+    const db = {
+      share: { findUnique: vi.fn().mockResolvedValue({
+        id: shareId, status: "ACTIVE", expiresAt: new Date(Date.now() + 60 * 60_000),
+        downloadsUsed: 0, maxDownloads: 3, passwordHash: null,
+      }) },
+      sharedFile: { findFirst: vi.fn().mockResolvedValue({
+        originalName: "report.bin", storageKey, sizeBytes: BigInt(content.length), status: "STORED",
+      }) },
+      downloadLease: { create: createLease, updateMany: refreshLease, deleteMany: releaseLease },
+      $transaction: (callback: (transaction: typeof tx) => unknown) => callback(tx),
+    } as unknown as PrismaClient;
+    const storage = { openRead: vi.fn().mockResolvedValue(source) } as unknown as LocalFileStorage;
+    const service = new DownloadService(db, storage);
+    const transfer = service.download(shareToken, fileId, undefined, { aborted: false } as never, response as never);
+
+    try {
+      await leaseCreated;
+      expect(createLease).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ shareId, fileId, expiresAt: expect.any(Date) }),
+      }));
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(refreshLease).toHaveBeenCalledWith(expect.objectContaining({
+        where: { id: "c275d25a-0959-4a0b-b971-f836d1fbc492", expiresAt: { gt: expect.any(Date) } },
+        data: { expiresAt: expect.any(Date) },
+      }));
+
+      source.end(content);
+      await transfer;
+      expect(releaseLease).toHaveBeenCalledWith({ where: { id: "c275d25a-0959-4a0b-b971-f836d1fbc492" } });
+    } finally {
+      source.destroy();
+      response.destroy();
+      vi.useRealTimers();
+    }
   });
 });
