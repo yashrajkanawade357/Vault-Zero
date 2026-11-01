@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+# Share links are private and expire; keep them out of search results.
+Disallow: /vault/
