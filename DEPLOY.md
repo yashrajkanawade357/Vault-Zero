@@ -23,7 +23,7 @@ Files never pass through Vercel. The browser uploads straight to Supabase with a
 
 In your Supabase project:
 
-1. **Project Settings → API**: copy the **Project URL** and the **service_role** key. The service_role key is secret: never commit it or share it.
+1. Copy the **Project URL** (`https://<project-id>.supabase.co`, shown on the project home page; not the dashboard link). Then **Project Settings → API Keys → Secret keys → New secret key** and copy it (`sb_secret_…`). It's secret: never commit it or share it.
 2. Click **Connect** at the top, open the **ORMs** tab, pick **Prisma**. Copy:
    - `DATABASE_URL`: the pooled one (port **6543**, ends with `?pgbouncer=true`). Add `&connection_limit=1` to the end.
    - `DIRECT_URL`: the session pooler one (port **5432** on the `pooler.supabase.com` host). Don't use the `db.<project>.supabase.co` direct host: Vercel can't reach it (IPv6 only).
@@ -40,10 +40,10 @@ In your Supabase project:
    | `DATABASE_URL` | pooled URL from step 1 |
    | `DIRECT_URL` | session pooler URL from step 1 |
    | `SUPABASE_URL` | Project URL |
-   | `SUPABASE_SERVICE_ROLE_KEY` | service_role key |
+   | `SUPABASE_SERVICE_ROLE_KEY` | the `sb_secret_…` key |
    | `CRON_SECRET` | any long random string (at least 16 characters) |
 
-4. **Deploy**. The build runs the database migrations. When it's done, open `https://vault-zero-api.vercel.app/api/v1/health`: it should say `"status":"ok"`.
+4. **Deploy**. The build runs the database migrations. When it's done, open `https://vault-zero-api.vercel.app/api/v1/ready`: it should say `"status":"ok","database":"connected"`.
 
 If Vercel gave the project a different address (the name was taken), copy it: you need it in the next step.
 
@@ -52,13 +52,24 @@ If Vercel gave the project a different address (the name was taken), copy it: yo
 1. If the API address isn't `https://vault-zero-api.vercel.app`, change it in `frontend/vercel.json` (the `/api/:path*` rewrite), commit and push.
 2. **Add New → Project**, import `Vault-Zero` again.
 3. **Project Name**: `vault-zero` (or anything). **Root Directory**: `frontend`. **Framework Preset**: Vite. No environment variables needed.
-4. **Deploy** and open the address Vercel shows.
+4. **Deploy** and open the address Vercel shows. Ours is `https://vault-zero-green.vercel.app` (the plain `vault-zero` name was taken).
 
 The frontend sends every `/api` request to the API project, so the browser only ever talks to one address.
 
 ### Which branch deploys
 
 Vercel deploys the repo's default branch (`main`) to production. Other branches get preview links. Merge into `main` to update the live site.
+
+### Troubleshooting (things we hit)
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| Build log: `Set DATABASE_URL and DIRECT_URL ... before deploying` | Environment variables missing or saved empty | Fill every variable with a value, then **Deployments → ⋯ → Redeploy**. Saving variables alone doesn't rebuild |
+| Deployment shows **Blocked** | On the free Hobby plan Vercel only builds commits authored by the project owner | Merge the change through a PR as the owner, or **⋯ → Create Deployment** with the owner's latest commit |
+| Frontend shows `500 FUNCTION_INVOCATION_FAILED` | Frontend project imported as Express (Root Directory `./` or `backend`) | **Settings → Build and Deployment**: Root Directory `frontend`, Framework Preset Vite, then redeploy |
+| Value has a warning about whitespace or return characters | A line break was pasted at the end | Click at the end of the value and delete the trailing return |
+| `DEPLOYMENT_NOT_FOUND` on the API address | No successful production build yet | Redeploy after fixing the build error |
+| WhatsApp shows only the address, no card | WhatsApp cached an old preview | Check on opengraph.xyz; share the link with `?s=1` added, or wait a few hours |
 
 ### Limits on the free plans
 
