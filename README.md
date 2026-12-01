@@ -1,11 +1,10 @@
  <div align="center">
-  <a href="https://vault-zero-green.vercel.app/">
-    <img src="assets/vault-zero-hero.webp" alt="Vault Zero — Secure Temporary File Sharing" width="100%" />
-  </a>
 
   <h1>◈ VAULT ZERO</h1>
-  <p><b>Your files. Your rules. Zero trace.</b></p>
-  <p>Secure file sharing · Temporary access · Automatic cleanup</p>
+
+  <h3>YOUR FILES. YOUR RULES. ZERO TRACE.</h3>
+
+  <p><b>Secure file sharing · Temporary access · Automatic cleanup</b></p>
 
   <a href="https://vault-zero-green.vercel.app/">
     <img alt="Launch Live Demo" src="https://img.shields.io/badge/LAUNCH_LIVE_DEMO-8B45E9?style=for-the-badge&logo=vercel&logoColor=white">
@@ -16,12 +15,17 @@
 
   <br/><br/>
 
-  <a href="#experience">Experience</a> ·
-  <a href="#how-it-works">How it works</a> ·
-  <a href="#architecture">Architecture</a> ·
-  <a href="#engineering">Engineering</a> ·
-  <a href="#run-locally">Run locally</a> ·
-  <a href="#team">Team</a>
+  ![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)
+  ![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript&logoColor=white)
+  ![Vite](https://img.shields.io/badge/Vite-7-646CFF?style=flat-square&logo=vite&logoColor=white)
+  ![Express](https://img.shields.io/badge/Express-5-FFFFFF?style=flat-square&logo=express&logoColor=black)
+  ![Prisma](https://img.shields.io/badge/Prisma-ORM-2D3748?style=flat-square&logo=prisma&logoColor=white)
+  ![Supabase](https://img.shields.io/badge/Supabase-Storage-3FCF8E?style=flat-square&logo=supabase&logoColor=white)
+
+  <br/>
+
+  `SECURE BY DESIGN` · `TEMPORARY BY NATURE` · `GONE WHEN DONE`
+
 </div>
 
 ---
@@ -213,9 +217,6 @@ Vault-Zero/
 │   ├── prisma/
 │   ├── package.json
 │   └── .env.example
-│
-├── assets/
-│   └── vault-zero-hero.webp
 │
 ├── .env.example
 ├── docker-compose.yml
