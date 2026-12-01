@@ -1,6 +1,7 @@
-# ◈ VAULT ZERO
+
 
 <div align="center">
+# ◈ VAULT ZERO
 
 ### YOUR FILES. YOUR RULES. ZERO TRACE.
 
