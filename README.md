@@ -1,207 +1,133 @@
- <div align="center">
+# ◈ VAULT ZERO
 
-  <h1>◈ VAULT ZERO</h1>
+<div align="center">
 
-  <h3>YOUR FILES. YOUR RULES. ZERO TRACE.</h3>
+### YOUR FILES. YOUR RULES. ZERO TRACE.
 
-  <p><b>Secure file sharing · Temporary access · Automatic cleanup</b></p>
+**Share files securely. Set the limits. Let them disappear.**
 
-  <a href="https://vault-zero-green.vercel.app/">
-    <img alt="Launch Live Demo" src="https://img.shields.io/badge/LAUNCH_LIVE_DEMO-8B45E9?style=for-the-badge&logo=vercel&logoColor=white">
-  </a>
-  <a href="https://github.com/yashrajkanawade357/Vault-Zero">
-    <img alt="GitHub Repository" src="https://img.shields.io/badge/VIEW_SOURCE_CODE-181717?style=for-the-badge&logo=github&logoColor=white">
-  </a>
+A privacy-focused, self-destructing file-sharing platform built for temporary and controlled file transfers.
 
-  <br/><br/>
-
-  ![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)
-  ![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript&logoColor=white)
-  ![Vite](https://img.shields.io/badge/Vite-7-646CFF?style=flat-square&logo=vite&logoColor=white)
-  ![Express](https://img.shields.io/badge/Express-5-FFFFFF?style=flat-square&logo=express&logoColor=black)
-  ![Prisma](https://img.shields.io/badge/Prisma-ORM-2D3748?style=flat-square&logo=prisma&logoColor=white)
-  ![Supabase](https://img.shields.io/badge/Supabase-Storage-3FCF8E?style=flat-square&logo=supabase&logoColor=white)
-
-  <br/>
-
-  `SECURE BY DESIGN` · `TEMPORARY BY NATURE` · `GONE WHEN DONE`
+[![Live Demo](https://img.shields.io/badge/⚡_LIVE_DEMO-Visit_Vault_Zero-8B5CF6?style=for-the-badge)](https://vault-zero-green.vercel.app/)
+[![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Express](https://img.shields.io/badge/Express-5-FFFFFF?style=for-the-badge&logo=express&logoColor=black)](https://expressjs.com/)
+[![Supabase](https://img.shields.io/badge/Supabase-Storage-3FCF8E?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com/)
 
 </div>
 
 ---
 
-<table>
-  <tr>
-    <td align="center" width="25%"><h2>50 MB</h2>Maximum file size</td>
-    <td align="center" width="25%"><h2>100 MB</h2>Maximum vault size</td>
-    <td align="center" width="25%"><h2>2</h2>Access restrictions</td>
-    <td align="center" width="25%"><h2>2</h2>Deployment options</td>
-  </tr>
-</table>
+## ◈ THE IDEA
 
-## Experience
+Not every file needs to live forever.
 
-**File sharing should have an expiration date.**
+Traditional file-sharing platforms leave files sitting around long after they've served their purpose. Vault Zero takes a different approach.
 
-Vault Zero is a temporary, password-protected file-sharing platform that lets users send files through unique links with configurable expiration times and download limits.
+Create a temporary vault, upload your files, protect it with a password, and share a unique link.
 
-Instead of leaving files accessible indefinitely, Vault Zero gives creators control over how long a share remains available and how many downloads it permits.
+Once the vault expires or reaches its download limit, it is no longer accessible.
 
-Create a vault. Upload your files. Set the restrictions. Share the link.
+**No permanent sharing links. No unnecessary file retention. Just controlled sharing.**
 
-When the expiry time arrives or the download limit is exhausted, the vault becomes inaccessible.
+---
 
-**Share what matters. Keep control of what you share.**
+## ✦ WHAT MAKES VAULT ZERO DIFFERENT?
 
-[Explore Vault Zero →](https://vault-zero-green.vercel.app/)
-
-## Three steps to zero lingering access
-
-<table>
-  <tr>
-    <td width="33%" valign="top">
-      <h3>01 / Create</h3>
-      Upload files and configure password protection, expiration and download limits.
-    </td>
-    <td width="33%" valign="top">
-      <h3>02 / Share</h3>
-      Generate a unique sharing link and send it to your intended recipient.
-    </td>
-    <td width="33%" valign="top">
-      <h3>03 / Disappear</h3>
-      Once a configured limit is reached, the vault becomes inaccessible and cleanup handles the remaining files.
-    </td>
-  </tr>
-</table>
-
-## Core capabilities
-
-| Capability | Description |
+| Feature | What it does |
 |---|---|
-| 🔐 Password-protected access | Recipients must unlock the vault before accessing files |
-| ⏳ Expiration control | Configure how long a vault remains available |
-| 📥 Download limits | Restrict the number of downloads |
-| 🔗 Unique sharing links | Share files through dedicated vault links |
-| 📁 Multiple file uploads | Group multiple files in one vault |
-| 💥 Self-destructing access | Expired or exhausted vaults become inaccessible |
-| ☁️ Cloud file storage | Supabase Storage with signed upload and download URLs |
-| ⚙️ Automatic cleanup | Background processing removes expired shares and associated files |
+| 🔐 Password Protection | Restrict access to your shared vault |
+| ⏳ Automatic Expiry | Set a lifetime for every vault |
+| 📥 Download Limits | Control how many downloads are permitted |
+| 🔗 Unique Sharing Links | Share files through a dedicated vault link |
+| 🗂️ Multiple Files | Share multiple files within a vault |
+| 💥 Self-Destructing Access | Vault access ends when its limits are reached |
+| ☁️ Cloud Storage | Supabase Storage integration |
+| ⚙️ Automatic Cleanup | Background cleanup for expired vaults |
 
-## How it works
+---
 
-### A controlled file lifecycle
+## ◈ HOW IT WORKS
 
 ```mermaid
 flowchart TD
-    A["📤 Select & Upload Files"] --> B["🔐 Configure Password"]
-    B --> C["⏳ Set Expiry Time"]
-    C --> D["📥 Set Download Limit"]
-    D --> E["🔗 Generate Unique Link"]
-    E --> F["📨 Share With Recipient"]
-    F --> G["🔓 Recipient Unlocks Vault"]
-    G --> H["📁 Download Files"]
-    H --> I{"Limit or Expiry Reached?"}
-    I -->|No| H
-    I -->|Yes| J["🚫 Vault Becomes Inaccessible"]
-    J --> K["🧹 Background File Cleanup"]
+    A["📤 Upload Files"] --> B["🔐 Set Vault Password"]
+    B --> C["⏳ Configure Expiry & Download Limit"]
+    C --> D["🔗 Generate Unique Link"]
+    D --> E["📨 Share With Recipient"]
+    E --> F["🔓 Password Verification"]
+    F --> G["📥 Download Files"]
+    G --> H{"Vault Limit Reached?"}
+    H -->|No| G
+    H -->|Yes| I["💥 Vault Access Ends"]
+    C --> J["⌛ Expiry Reached"]
+    J --> I
 ```
 
-### Access is controlled by two independent restrictions
+**Three simple steps:**
 
-| Restriction | Behaviour |
-|---|---|
-| Expiration time | The vault becomes inaccessible after its configured expiry |
-| Download limit | The vault becomes inaccessible after its allowed downloads are exhausted |
+1. **Create:** Upload files and configure your vault.
+2. **Share:** Send the generated link and password to your recipient.
+3. **Disappear:** The vault becomes inaccessible when its expiry or download limit is reached.
 
-The access restriction takes effect independently of the background cleanup process. Cleanup removes leftover files; it is not what enforces access expiration.
+---
 
-## Architecture
-
-### Two deployment models. One file-sharing experience.
-
-Vault Zero separates the user interface, API, database, file storage and cleanup responsibilities.
-
-```mermaid
-flowchart TB
-    USER["👤 Sender / Recipient"]
-    FE["React + Vite Frontend"]
-    API["Express 5 API"]
-    DB[("PostgreSQL / Supabase")]
-    STORAGE["Supabase Private Storage"]
-    CLEAN["Vercel Cron / Cleanup Worker"]
-
-    USER --> FE
-    FE --> API
-    API --> DB
-    FE -->|"Signed Upload URL"| STORAGE
-    FE -->|"Signed Download URL"| STORAGE
-    API -->|"Create / Validate Vault"| DB
-    CLEAN --> DB
-    CLEAN --> STORAGE
-```
-
-### Cloud deployment flow
-
-- Frontend hosted on Vercel.
-- Express API deployed as a Vercel serverless application.
-- PostgreSQL database hosted on Supabase.
-- Files stored in a private Supabase Storage bucket.
-- Signed URLs allow direct browser-to-storage uploads and downloads.
-- Vercel Cron and background processing handle expired-share cleanup.
-
-### Docker deployment flow
-
-The complete application can also run on one server using Docker Compose.
-
-| Service | Responsibility |
-|---|---|
-| Web | Nginx serving the frontend and proxying API requests |
-| API | Express backend and database operations |
-| Worker | Cleanup of expired and used-up shares |
-| PostgreSQL | Relational database |
-| Storage | Persistent file storage volume |
-
-## Engineering
+## ⚡ TECH STACK
 
 ### Frontend
-
-The frontend is responsible for the user experience across the landing page, sender upload portal and recipient vault.
-
-- React
-- Vite
+- React 19
 - TypeScript
-- Mock API development mode
-- Real API integration mode
+- Vite
+- Tailwind CSS 4
+- React Router
+- TanStack Query
+- Motion
 
 ### Backend
-
-The backend handles vault creation, access validation, file metadata and cleanup.
-
 - Node.js
 - Express 5
 - TypeScript
 - Prisma ORM
 - PostgreSQL
-- Background cleanup worker
+- Zod
+- Helmet
+- Argon2
 
-### Infrastructure
-
-- Vercel
-- Supabase PostgreSQL
+### Infrastructure & Deployment
 - Supabase Storage
+- Supabase PostgreSQL
+- Vercel
 - Docker
 - Docker Compose
-- Nginx
 
-### File lifecycle and storage
+---
 
-On cloud deployment, files are uploaded directly from the browser to private Supabase Storage using signed URLs. Downloads also use short-lived signed URLs.
+## 🏗️ SYSTEM ARCHITECTURE
 
-The application enforces a maximum of 50 MB per file and 100 MB per vault.
+```mermaid
+flowchart TB
+    U["👤 User"]
+    FE["React + Vite Frontend"]
+    API["Express 5 API"]
+    DB[("PostgreSQL")]
+    ORM["Prisma ORM"]
+    STORAGE["Supabase Storage"]
+    WORKER["Cleanup Worker"]
 
-On Docker deployment, files are stored on a persistent local storage volume shared by the API and cleanup worker.
+    U --> FE
+    FE --> API
+    API --> ORM
+    ORM --> DB
+    API --> STORAGE
+    WORKER --> DB
+    WORKER --> STORAGE
+```
 
-## Project structure
+Vault Zero separates its frontend, backend, database, and storage responsibilities to keep the application modular and maintainable.
+
+---
+
+## 📂 PROJECT STRUCTURE
 
 ```text
 Vault-Zero/
@@ -218,22 +144,21 @@ Vault-Zero/
 │   ├── package.json
 │   └── .env.example
 │
-├── .env.example
 ├── docker-compose.yml
+├── .env.example
 ├── DEPLOY.md
 └── README.md
 ```
 
-### Team ownership
+---
 
-| Area | Owner | Responsibility |
-|---|---|---|
-| `frontend/` | Yashraj | Landing page, sender upload portal and receiver vault |
-| `backend/` | Ayush | Express API, Prisma/PostgreSQL integration and cleanup worker |
+## 🚀 GETTING STARTED
 
-## Run locally
+### Prerequisites
 
-**Requirements:** Node.js 20+, npm and PostgreSQL.
+- Node.js 20+
+- npm
+- PostgreSQL (for the full-stack setup)
 
 ### 1. Clone the repository
 
@@ -243,47 +168,45 @@ git clone https://github.com/yashrajkanawade357/Vault-Zero.git
 cd Vault-Zero
 ```
 
-### 2. Run the frontend independently
+### 2. Run the frontend
 
 ```bash
 cd frontend
-
 npm install
-
 npm run dev
 ```
 
-Open:
+The frontend runs at:
 
 `http://localhost:5173`
 
-The frontend includes a built-in mock API, so the complete frontend flow can be explored without starting the backend.
+The default development mode includes a mock API.
 
 ### 3. Run the full-stack application
 
-First, start PostgreSQL:
+Start PostgreSQL:
 
 ```bash
 cd backend
-
 docker compose up -d postgres
 ```
 
-Install dependencies and configure the backend:
+Install backend dependencies:
 
 ```bash
 npm install
-
-cp .env.example .env
 ```
 
-Configure the required database and storage environment variables.
+Configure environment variables:
+
+```bash
+cp .env.example .env
+```
 
 Generate Prisma Client and apply migrations:
 
 ```bash
 npm run db:generate
-
 npx prisma migrate deploy
 ```
 
@@ -293,21 +216,15 @@ Start the backend:
 npm run dev
 ```
 
-The API runs at:
-
-`http://localhost:3000`
-
-In another terminal, start the frontend in real API mode:
+In another terminal, start the frontend:
 
 ```bash
 cd frontend
-
 npm install
-
 npm run dev:real
 ```
 
-### 4. Run with Docker
+### 4. Docker deployment
 
 From the repository root:
 
@@ -315,88 +232,75 @@ From the repository root:
 docker compose up -d --build
 ```
 
-For the full cloud and Docker deployment guide, see [DEPLOY.md](DEPLOY.md).
+For complete deployment instructions, see [DEPLOY.md](DEPLOY.md).
 
-## Deployment
+---
 
-Vault Zero supports two deployment approaches.
+## 🔒 SECURITY & FILE LIFECYCLE
 
-| Component | Vercel + Supabase | Docker |
+Vault Zero is designed around controlled access and temporary file availability.
+
+- Password-protected vault access.
+- Argon2-based password hashing.
+- Request security through Helmet.
+- Rate limiting on the API.
+- Expiry-based vault access restrictions.
+- Download-count enforcement.
+- Background cleanup of expired vaults.
+- Signed upload and download links when using Supabase Storage.
+
+**Design principle:** A shared file should remain available only for the period and usage limit defined by its creator.
+
+---
+
+## ☁️ DEPLOYMENT
+
+Vault Zero supports two deployment approaches:
+
+| Component | Cloud Deployment | Docker Deployment |
 |---|---|---|
-| Frontend | Vercel | Nginx |
-| Backend | Vercel serverless API | Express container |
-| Database | Supabase PostgreSQL | PostgreSQL 16 |
-| File storage | Supabase Storage | Persistent volume |
-| Cleanup | Vercel Cron + background pass | Dedicated worker |
+| Frontend | Vercel | Docker |
+| Backend | Vercel | Docker |
+| Database | Supabase PostgreSQL | PostgreSQL |
+| File Storage | Supabase Storage | Local disk |
 
-### Important deployment details
+For environment configuration and deployment details, refer to [DEPLOY.md](DEPLOY.md).
 
-- Supabase Storage uses a private bucket named `vault-files`.
-- Signed download links are valid for 60 seconds.
-- The cloud setup enforces the 50 MB per-file limit.
-- Expired shares become inaccessible even before physical file cleanup.
-- HTTPS is recommended because sharing links contain secret access tokens.
+---
 
-For environment variables, Supabase configuration, Vercel setup and Docker deployment, see the [Deployment Guide](DEPLOY.md).
+## 👨‍💻 THE TEAM
 
-## Project status
-
-| Feature | Status |
-|---|---|
-| File upload | Implemented |
-| Unique sharing links | Implemented |
-| Password unlock | Implemented |
-| Per-file downloads | Implemented |
-| Download limit enforcement | Implemented |
-| Expiration enforcement | Implemented |
-| Gone / expired page | Implemented |
-| Supabase Storage integration | Implemented |
-| Docker deployment | Supported |
-| Background cleanup | Implemented |
-
-The upload, share, unlock, download-limit and expired-vault flows work end to end against the real backend.
-
-## Team
-
-### AWS — Team 2
-
-Built collaboratively with a focus on secure file sharing, controlled access and automated file lifecycle management.
+**AWS Team 2 Project**
 
 | Contributor | Responsibility |
 |---|---|
-| **Yashraj Kanawade** | Frontend Development |
-| **Ayush** | Backend Development |
+| Yashraj Kanawade | Frontend Development |
+| Ayush | Backend Development |
 
-### Team workflow
+Built collaboratively with a focus on secure file sharing, controlled access, and automatic file lifecycle management.
 
-- Frontend and backend development are maintained separately.
-- Integration work is coordinated through the `integration` branch.
-- Changes are reviewed through pull requests.
-- Shared branches are not force-pushed.
-- Production deployments follow the repository's default branch.
+---
+
+## 🎯 PROJECT VISION
+
+We believe file sharing should come with control.
+
+Vault Zero explores a simple idea:
+
+**What if sharing a file didn't mean storing it forever?**
+
+Temporary by design. Controlled by default. Gone when it's done.
 
 ---
 
 <div align="center">
 
-  <h2>◈ VAULT ZERO</h2>
+### ◈ VAULT ZERO
 
-  <h3>SHARE LESS. CONTROL MORE.</h3>
+**SHARE LESS. CONTROL MORE. LEAVE NO LINGERING ACCESS.**
 
-  <p><b>YOUR FILES. YOUR RULES. ZERO TRACE.</b></p>
+[⚡ Try Vault Zero](https://vault-zero-green.vercel.app/) · [GitHub Repository](https://github.com/yashrajkanawade357/Vault-Zero)
 
-  <br/>
-
-  <a href="https://vault-zero-green.vercel.app/">
-    <img alt="Step Inside Vault Zero" src="https://img.shields.io/badge/STEP_INSIDE_VAULT_ZERO-8B45E9?style=for-the-badge&logo=vercel&logoColor=white">
-  </a>
-
-  <br/><br/>
-
-  <a href="https://github.com/yashrajkanawade357/Vault-Zero">GitHub Repository</a>
-
-  <br/><br/>
-
-  <i>Temporary by design. Controlled by default. Gone when it's done.</i>
+*Built with purpose. Designed for privacy.*
 
 </div>
