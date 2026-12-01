@@ -1,6 +1,6 @@
  <div align="center">
 
-<img src="assets/vault-zero-hero.webp" width="100%" alt="Vault Zero — Secure, Self-Destructing File Sharing"/>
+<img src="https://raw.githubusercontent.com/yashrajkanawade357/Vault-Zero/main/assets/vault-zero-hero.webp" width="100%" alt="Vault Zero — Secure File Sharing"/>
 
 <br/>
 
@@ -15,7 +15,7 @@ Share files. Control access. Let them disappear.
 <br/>
 
 [![LIVE DEMO](https://img.shields.io/badge/⚡_LIVE_DEMO-EXPLORE_VAULT_ZERO-A855F7?style=for-the-badge)](https://vault-zero-green.vercel.app/)
-[![GitHub](https://img.shields.io/badge/GITHUB-SOURCE_CODE-181717?style=for-the-badge&logo=github)](https://github.com/yashrajkanawade357/Vault-Zero)
+[![GITHUB](https://img.shields.io/badge/GITHUB-SOURCE_CODE-181717?style=for-the-badge&logo=github)](https://github.com/yashrajkanawade357/Vault-Zero)
 
 <br/>
 
@@ -198,7 +198,7 @@ flowchart TB
     CLEAN --> STORAGE
 ```
 
-Vault Zero follows a modular full-stack architecture that separates the frontend, backend, database and file-storage responsibilities.
+Vault Zero follows a modular full-stack architecture that separates frontend, backend, database and file-storage responsibilities.
 
 ---
 
@@ -243,4 +243,181 @@ Vault-Zero/
 ```bash
 git clone https://github.com/yashrajkanawade357/Vault-Zero.git
 
-cd Vault-Z
+cd Vault-Zero
+```
+
+### 2. Run the frontend
+
+```bash
+cd frontend
+
+npm install
+
+npm run dev
+```
+
+Frontend runs at:
+
+`http://localhost:5173`
+
+The default development mode includes a built-in mock API.
+
+### 3. Run the full-stack application
+
+**Start PostgreSQL**
+
+```bash
+cd backend
+
+docker compose up -d postgres
+```
+
+**Install backend dependencies**
+
+```bash
+npm install
+```
+
+**Configure environment variables**
+
+```bash
+cp .env.example .env
+```
+
+Configure the required database and storage credentials.
+
+**Generate Prisma Client and apply migrations**
+
+```bash
+npm run db:generate
+
+npx prisma migrate deploy
+```
+
+**Start the backend**
+
+```bash
+npm run dev
+```
+
+**Start the frontend in real API mode**
+
+Open another terminal:
+
+```bash
+cd frontend
+
+npm install
+
+npm run dev:real
+```
+
+### 4. Docker deployment
+
+From the repository root:
+
+```bash
+docker compose up -d --build
+```
+
+For complete deployment instructions, see [DEPLOY.md](DEPLOY.md).
+
+---
+
+## ☁️ DEPLOYMENT
+
+Vault Zero supports two deployment approaches.
+
+| Component | Cloud Deployment | Docker Deployment |
+|---|---|---|
+| Frontend | Vercel | Docker |
+| Backend | Vercel | Docker |
+| Database | Supabase PostgreSQL | PostgreSQL |
+| File Storage | Supabase Storage | Local disk |
+
+For environment configuration and deployment details, refer to [DEPLOY.md](DEPLOY.md).
+
+---
+
+## 🔒 SECURITY & FILE LIFECYCLE
+
+Vault Zero is designed around controlled access and temporary file availability.
+
+Key considerations:
+
+- Password-protected vault access.
+- Configurable download limits.
+- Expiry-based access restrictions.
+- Signed upload and download links with Supabase Storage.
+- Background cleanup of expired vaults.
+- Separate frontend, backend and storage responsibilities.
+
+**Our principle:** File availability should be controlled by the creator, not left open indefinitely.
+
+---
+
+## 📊 PROJECT SPECIFICATIONS
+
+| Specification | Configuration |
+|---|---|
+| Maximum file size | 50 MB per file |
+| Maximum vault size | 100 MB per vault |
+| Database | PostgreSQL |
+| Storage | Supabase Storage |
+| Password hashing | Argon2 |
+
+---
+
+## 👨‍💻 TEAM
+
+### AWS — Team 2
+
+Built collaboratively with a focus on secure file sharing, controlled access and automated file lifecycle management.
+
+| Contributor | Responsibility |
+|---|---|
+| **Yashraj Kanawade** | Frontend Development |
+| **Ayush** | Backend Development |
+
+### Team Workflow
+
+- Frontend and backend development are maintained in separate directories.
+- Integration work is coordinated through the `integration` branch.
+- Changes are submitted through pull requests.
+- Shared branches are not force-pushed.
+
+---
+
+## 🎯 THE VISION
+
+We believe file sharing should come with control.
+
+Not every document needs permanent storage. Not every link needs unlimited access.
+
+Vault Zero explores a simple but powerful idea:
+
+**What if sharing a file didn't mean keeping it forever?**
+
+Temporary by design. Controlled by default. Gone when it's done.
+
+---
+
+<div align="center">
+
+# ◈ VAULT ZERO
+
+### SHARE LESS. CONTROL MORE.
+
+**YOUR FILES. YOUR RULES. ZERO TRACE.**
+
+<br/>
+
+[⚡ EXPLORE VAULT ZERO](https://vault-zero-green.vercel.app/)
+
+[GitHub Repository](https://github.com/yashrajkanawade357/Vault-Zero)
+
+<br/>
+
+*Built with purpose. Designed for privacy.*
+
+</div>
