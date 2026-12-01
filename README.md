@@ -1,6 +1,6 @@
  <div align="center">
 
-<img src="https://raw.githubusercontent.com/yashrajkanawade357/Vault-Zero/main/assets/vault-zero-hero.webp" width="100%" alt="Vault Zero — Secure File Sharing"/>
+<img src="./assets/vault-zero-hero.webp" width="100%" alt="Vault Zero — Secure File Sharing"/>
 
 <br/>
 
